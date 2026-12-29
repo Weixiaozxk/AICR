@@ -23,6 +23,14 @@ jobs:
           node-version: ${{ matrix.node }}
       - run: node review/review.mjs --check
       - run: node --test review/test.mjs
+      - uses: actions/setup-python@v6
+        if: matrix.node == 24
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest build
+        if: matrix.node == 24
+      - run: node --test review/integration.mjs
+        if: matrix.node == 24
   windows:
     needs: test
     runs-on: windows-latest

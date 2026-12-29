@@ -3,12 +3,50 @@ import assert from 'node:assert/strict'
 import {spawnSync,execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,rmSync,existsSync,writeFileSync,mkdirSync,symlinkSync} from 'node:fs'
 import {workflow,configure} from './pipeline.mjs'
+import {plan,execute} from './local-ci.mjs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {loadRules,anchors,summarize} from './review.mjs'
 
 const rules=loadRules()
+function localFixture(t,body=''){
+  const dir=mkdtempSync(join(tmpdir(),'local-ci-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  writeFileSync(join(dir,'sum.test.js'),'require("node:test")("sum",()=>{'+body+'})')
+  writeFileSync(join(dir,'.env'),'test-only')
+  return {dir,state:{status:[],logs:['','','','']}}
+}
+test('本地 CI 不需要 Git，排除隐藏文件并生成 ZIP',async t=>{
+  const {dir,state}=localFixture(t)
+  const p=plan(dir)
+  assert.deepEqual([...p.files.keys()],['sum.test.js'])
+  writeFileSync(join(dir,'extra.js'),'// changed')
+  assert.notEqual(plan(dir).info.id,p.info.id)
+  const out=await execute(p,state,async()=>({score:100,pass:true}))
+  assert.equal(out.data.readUInt32LE(),0x04034b50)
+  assert.equal(out.data.includes('.env'),false)
+  assert.deepEqual(state.status,['pass','pass','pass','pass'])
+})
+test('测试失败则不调用 AI，不打包',async t=>{
+  const {dir,state}=localFixture(t,'throw Error("failure")')
+  await assert.rejects(execute(plan(dir),state,()=>assert.fail()))
+  assert.deepEqual(state.status,['pass','fail','skipped','skipped'])
+})
+test('AI 拒绝或执行失败均阻断打包',async t=>{
+  for(const review of [async()=>({pass:false,score:70}),async()=>{throw Error('not logged in')}]){
+    const {dir,state}=localFixture(t)
+    await assert.rejects(execute(plan(dir),state,review))
+    assert.deepEqual(state.status,['pass','pass','fail','skipped'])
+  }
+})
+test('本地 CI 预览识别 Python 与 npm 项目',t=>{
+  const {dir}=localFixture(t)
+  writeFileSync(join(dir,'test_price.py'),'def test_zero(): assert 0 == 0')
+  assert.ok(plan(dir).py)
+  writeFileSync(join(dir,'package.json'),'{"scripts":{"build":"node build.js","test":"node --test"}}')
+  assert.ok(plan(dir).build)
+})
 function fixture(t){
   const repo=mkdtempSync(join(tmpdir(),'aicr-project-'))
   t.after(()=>rmSync(repo,{recursive:true,force:true}))

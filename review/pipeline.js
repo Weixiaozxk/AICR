@@ -19,8 +19,8 @@ const profiles={
   python:['Python · pytest','使用 Python 3.12，按需安装 requirements.txt，再运行 pytest。']
 }
 let currentProject='',lastCI=null
-function pipelinePage(){
-  page.innerHTML=`<div class="hero"><div><h1>CI/CD 流水线</h1><p>在 GitHub 上自动检查每次提交与合并请求，测试通过后可交付构建包。</p></div>
+function cloudPage(){
+  page.innerHTML=ciTabs()+`<div class="hero"><div><h1>CI/CD 流水线</h1><p>在 GitHub 上自动检查每次提交与合并请求，测试通过后可交付构建包。</p></div>
     <a class="external" href="https://github.com/Weixiaozxk/AICR/actions" target="_blank" rel="noopener">查看 AICR 运行示例 ↗</a></div>
     <div class="cards ciCards">
     <section class="box"><h2>${badge('01')}　选择项目</h2><p>指定本机 Git 仓库，检测项目类型。</p></section>
@@ -94,4 +94,106 @@ function pipelinePage(){
     catch{get('ciResult').textContent='请选中上方配置后手动复制。'}
   }
   if(lastCI)show(lastCI)
+}
+let ciMode='local',localRepo='',planInfo,task,localError='',revision=0,starting=false
+function ciTabs(){
+  return '<div class="tabs" style="margin-bottom:22px;padding:0;border-bottom:1px solid var(--border)">'+
+    ['本地一键 CI','GitHub Actions'].map((x,i)=>'<button class="'+((ciMode==='local')===(i===0)?'active':'')+'" onclick="switchCI('+i+')">'+x+'</button>').join('')+'</div>'
+}
+function switchCI(i){ciMode=i?'cloud':'local';pipelinePage()}
+function pipelinePage(){
+  if(ciMode==='cloud')return cloudPage()
+  const locked=starting||!!(task&&!task.done)
+  page.innerHTML=ciTabs()+`<div class="hero"><div><h1>本地一键 CI</h1><p>检查文件夹当前内容，包含未提交的修改。无需 Git 或 GitHub。</p></div>${badge('本机运行','good')}</div>
+    <section class="box pad" style="margin:20px 0"><h2>选择可信项目</h2><form id="localForm">
+    <div class="row ciPathRow" style="margin-top:14px"><input aria-label="本地项目路径" id="localPath" required placeholder="选择项目根目录，或粘贴绝对路径" ${locked?'disabled':''}>
+    <button id="browseLocal" type="button" ${data.picker?'':'hidden'} ${locked?'disabled':''}>选择文件夹</button>
+    <button id="checkLocal" ${locked?'disabled':''}>检测项目</button></div></form>
+    <p style="margin-top:12px">支持 npm、原生 JavaScript 和 Python。检测只读取本地文件，不会执行项目代码。Python 项目请预装依赖、pytest 和 build。</p>
+    <div role="alert" class="error" id="localError"></div><div id="manifest"></div></section>
+    <section class="box" id="stepsLocal"></section>`
+  const input=document.getElementById('localPath'),err=document.getElementById('localError')
+  input.value=localRepo||repo.value
+  err.textContent=localError
+  function clear(){
+    revision++;localRepo=input.value;planInfo=null;task=null;localError='';err.textContent=''
+    document.getElementById('manifest').replaceChildren()
+    renderSteps()
+  }
+  input.oninput=clear
+  async function check(){
+    clear()
+    const id=revision
+    err.textContent='正在读取项目…'
+    try{
+      const result=await local('/plan',{repo:localRepo.trim()})
+      if(revision!==id)return
+      planInfo=result
+    }catch(e){if(revision===id)localError=e.message}
+    if(tab===4&&revision===id)pipelinePage()
+  }
+  document.getElementById('localForm').onsubmit=e=>{e.preventDefault();check()}
+  document.getElementById('browseLocal').onclick=async e=>{
+    const old=revision
+    await chooseFolder(input,e.currentTarget,err)
+    if(old!==revision)check()
+  }
+  if(planInfo){
+    const info=planInfo
+    document.getElementById('manifest').innerHTML=`<details><summary>查看文件范围 · AI 评审 ${info.names.length} 个文件 · 临时副本 ${info.files.length} 个文件</summary>
+      <p>将发送给模型</p><pre class="ciLog">${esc(info.names.join('\n'))}</pre>
+      <p>本机副本（源码包包含这些文件）</p><pre class="ciLog">${esc(info.files.join('\n'))}</pre></details>
+      <p>项目脚本会以你的系统权限运行，可能联网安装依赖。临时副本不隔离系统。AI 将源码发送给 Codex，可能产生费用。请确保已登录，且文件不含密钥。</p>
+      <div class="between ciPathRow"><label><input id="trustLocal" style="width:auto" type="checkbox" ${locked?'checked disabled':''}> 我信任此项目并有权发送所列源码</label>
+      <button class="primary" disabled id="startLocal">${locked?'检查中…':'一键运行 CI'}</button></div>`
+    const button=document.getElementById('startLocal')
+    document.getElementById('trustLocal').onchange=e=>button.disabled=!e.target.checked
+    button.onclick=async()=>{
+      if(starting||button.disabled)return
+      starting=true;localError='';task=null;pipelinePage()
+      try{
+        const {token}=await local('/start',{repo:localRepo.trim(),id:info.id,consent:true})
+        task={token,done:false}
+        pollTask(token)
+      }catch(e){localError=e.message}
+      finally{starting=false;if(tab===4)pipelinePage()}
+    }
+  }
+  renderSteps()
+}
+function renderSteps(){
+  const area=document.getElementById('stepsLocal')
+  if(!area)return
+  const statuses={waiting:['待执行','gray'],running:['执行中','blue'],pass:['已通过','good'],fail:['失败','P1'],skipped:['未执行','gray']}
+  const steps=planInfo?.steps||['执行构建脚本或语法检查','运行项目测试','三个 Codex 角色评审源码','生成构建包或源码包']
+  const open=[...area.querySelectorAll('details')].map(x=>x.open)
+  area.innerHTML='<div class="between pad"><h2>执行流程</h2>'+badge(task?.done?(task.download?'全部通过':'已停止'):task?'检查中':'等待开始',task?.done?(task.download?'good':'P1'):'blue')+'</div>'+
+    steps.map((s,i)=>{
+      const status=task?.status?.[i]||'waiting'
+      const log=task?.logs?.[i]||''
+      return '<details '+(open[i]||status==='fail'?'open':'')+'><summary>'+badge('0'+(i+1))+'<div><b>'+['编译 / 语法检查','自动化测试','AI 评审','打包'][i]+'</b><p>'+esc(s)+'</p></div><span style="margin-left:auto">'+badge(...statuses[status])+'</span></summary><pre class="ciLog">'+esc(log||'暂无输出')+'</pre></details>'
+    }).join('')
+  if(task?.done){
+    area.innerHTML+='<div class="pad"><p>'+esc(task.error||'产物仅在本次服务中保留，请在下一次运行前下载。')+'</p>'+
+      (task.report?'<button id="localReport">评审报告 · '+task.report.score+' 分</button> ':'')+
+      (task.download?'<button class="primary" id="getBuild">下载 '+esc(task.download)+'</button>':'')+'</div>'
+    if(task.report)document.getElementById('localReport').onclick=()=>openReport(records.findIndex(x=>x.localId===task.token))
+    if(task.download)document.getElementById('getBuild').onclick=async()=>{
+      try{
+        const res=await fetch('/package',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:task.token})})
+        if(!res.ok)throw Error('产物已失效，请重新运行')
+        const a=document.createElement('a')
+        a.href=URL.createObjectURL(await res.blob());a.download=task.download;a.click()
+        setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+      }catch(e){document.getElementById('localError').textContent=e.message}
+    }
+  }
+}
+async function pollTask(token){
+  try{
+    task=await local('/status',{token})
+    if(!task.done){renderSteps();setTimeout(()=>pollTask(token),1000);return}
+    if(task.report)records.unshift({...task.report,name:planInfo.name,base:'本地 CI',head:'工作目录',time:new Date().toLocaleString(),range:['snapshot',planInfo.id],localId:token})
+  }catch(e){localError=e.message;task=null}
+  if(tab===4)pipelinePage()
 }

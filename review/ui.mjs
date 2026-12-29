@@ -7,6 +7,8 @@ import {promisify} from 'node:util'
 import {fileURLToPath} from 'node:url'
 import {loadRules,summarize} from './review.mjs'
 import {configure} from './pipeline.mjs'
+import {plan,execute} from './local-ci.mjs'
+import {randomUUID} from 'node:crypto'
 
 const run=promisify(execFile)
 const desktop=process.argv.includes('--desktop')
@@ -27,6 +29,7 @@ function demo(){
   return {demo:true,name:'shop-service',base:'main',head:'feature/cart-discount',...summarize(loadRules(),files,results)}
 }
 let busy=false
+let job,artifact,preview
 async function review({repo,base,head,scope}){
   if(scope==='latest'){base='HEAD~1';head='HEAD'}
   if(scope==='all'){base='全部已提交文件';head='HEAD'}
@@ -59,9 +62,31 @@ const server=http.createServer(async(req,res)=>{
     if(req.url==='/'&&req.method==='GET') return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(readFileSync(new URL('index.html',import.meta.url)))
     if(req.url==='/pipeline.js'&&req.method==='GET')return res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'}).end(readFileSync(new URL('pipeline.js',import.meta.url)))
     if(req.url==='/init')return send(200,{rules:loadRules(),demo:demo(),cwd:desktop?'':process.cwd(),picker:process.platform==='win32'})
-    if(!['/run','/pipeline','/folder'].includes(req.url)||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求无效'})
+    if(!['/run','/pipeline','/folder','/plan','/start','/status','/package'].includes(req.url)||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求无效'})
     let body=''
     for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>8192)throw Error('请求过长')}
+    if(req.url==='/status'||req.url==='/package'){
+      if(!job||JSON.parse(body).token!==job.token)return send(404,{error:'本次任务已失效'})
+      if(req.url==='/status')return send(200,job)
+      if(!artifact)return send(404,{error:'尚无可用产物'})
+      return res.writeHead(200,{'Content-Type':'application/octet-stream'}).end(artifact.data)
+    }
+    if(req.url==='/plan'||req.url==='/start'){
+      if(busy)return send(409,{error:'已有任务运行中'})
+      const {repo,id,consent}=JSON.parse(body)
+      const p=plan(repo)
+      if(req.url==='/plan'){
+        preview=p.info.id
+        return send(200,{...p.info,files:[...p.files.keys()]})
+      }
+      if(consent!==true||preview!==id||p.info.id!==id)throw Error('项目已变化，请重新检测并确认范围')
+      preview=null;busy=true;artifact=null
+      job={token:randomUUID(),status:Array(4).fill('waiting'),logs:Array(4).fill(''),done:false}
+      send(200,{token:job.token})
+      execute(p,job).then(out=>{artifact=out;job.download=out.name})
+        .catch(e=>{job.error=e.message}).finally(()=>{job.done=true;busy=false})
+      return
+    }
     if(req.url==='/pipeline')return send(200,configure(JSON.parse(body)))
     if(req.url==='/folder'){
       if(process.platform!=='win32')throw Error('请粘贴项目绝对路径')

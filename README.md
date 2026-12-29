@@ -22,13 +22,35 @@ node review/ui.mjs
 
 打开 [本地工作台](http://127.0.0.1:4317)。首页使用离线样例，界面语言为中文。评审记录仅保留在当前页面，刷新前请导出 JSON。
 
-## 第一次使用 CI/CD
+## 本地一键 CI · 不用先上传 GitHub
+
+适合刚用 Codex 改完代码、希望在提交前检查和打包的场景。它读取文件夹当前内容，**包含未提交、未跟踪的文件**，不需要 Git 仓库。编译、测试、打包在本机执行，AI 评审需要联网。
+
+![本地一键 CI，展示四个步骤和运行前的授权范围](docs/local-ci.png)
+
+1. 安装并登录 Codex CLI，用 `codex login status` 确认。Windows 桌面版需能从 PATH 启动 codex.exe。准备下表中项目所需的工具和测试。
+2. 打开 **CI/CD → 本地一键 CI**，Windows 点击「选择文件夹」选择项目根目录；其他系统粘贴绝对路径并点击「检测项目」。检测不会执行项目脚本。
+3. 展开「查看文件范围」，核对模型将收到的源码、临时副本清单、命令和会话数。确认项目可信且有权发送源码，勾选授权，点击 **一键运行 CI**。文件变动后需要重新检测。
+4. 点击各步骤看日志。任一步失败都会停止后续步骤。测试不通过时不会调用模型，AI 未通过时不会打包。点击「评审报告」看风险和建议，修复后重新运行。
+5. 全部通过后点击下载。请在刷新、关闭或重新运行前保存文件。工作台不会推送代码、上传产物或自动部署。
+
+| 项目 | 编译与测试 | 下载内容 |
+| --- | --- | --- |
+| npm | 安装 Node.js 和 npm。有 package-lock.json 时在副本执行 npm ci，声明依赖时必须有锁文件。执行 build、test 脚本，缺少脚本时使用 Node 内置检查 | 有 build 脚本时将 dist、build 或 out 首个输出目录打成 ZIP，否则提供源码 ZIP |
+| 无依赖 JavaScript | 使用 Node.js 的 --check 和 --test，请提供可发现的测试，例如 price.test.js | 源码 ZIP |
+| Python | 优先使用项目 .venv，否则使用系统 Python。预装项目依赖、pytest 和 build。执行 compileall、pytest | 含 setup.py 或 pyproject.toml 的 project / build-system 配置时生成 wheel，否则提供源码 ZIP |
+
+**安全与限制**　只选择可信项目。临时副本不是安全沙箱，构建、安装和测试脚本拥有你的系统权限，可能联网。不会按 .gitignore 过滤。默认跳过隐藏项、符号链接、node_modules、虚拟环境和常见构建目录等，详见 [文件规则](review/local-ci.mjs)。包含隐藏配置的项目可能需要调整。源码包包含副本清单中的全部文件，分享前请自行检查。
+
+项目最多 5,000 个文件、100 MB。AI 只读取预览列出的 UTF-8 源码，按文件分批，每批补丁最多 80,000 字节，最多 8 批，每批 3 个 Codex 会话，可能产生费用。单文件超限时请拆分。单条本地命令限时 5 分钟。**本功能不会把任意项目转换为 Windows EXE**，下载格式取决于项目构建方式。
+
+## GitHub 云端 CI/CD
 
 **先体验**　打开 [AICR 的 Actions](https://github.com/Weixiaozxk/AICR/actions)，选择一次 CI 运行，点击测试任务查看日志。这里展示的是 AICR 自己的检查。接入你的仓库请按下列步骤操作。
 
 ![CI/CD 向导演示，已选择 npm 测试和构建交付](docs/pipeline.png)
 
-1. **选择项目**。先安装 Git，将自己的项目托管到 GitHub，确认仓库允许使用 Actions。打开 AICR 左侧 **CI/CD**，Windows 点击「选择文件夹」，其他系统粘贴项目根目录绝对路径，点击「检测项目」。无需 Codex 账号。
+1. **选择项目**。先安装 Git，将自己的项目托管到 GitHub，确认仓库允许使用 Actions。打开 AICR 左侧 **CI/CD → GitHub Actions**，Windows 点击「选择文件夹」，其他系统粘贴项目根目录绝对路径，点击「检测项目」。无需 Codex 账号。
 2. **选检查内容**。对照下表选择模板。第一次使用建议先只测试，确认通过后再考虑交付。预览中包含将在 GitHub 上执行的命令。
 3. **写入项目**。点击按钮只会在本机创建 `.github/workflows/aicr-checks.yml`。如同名文件已存在，请用「复制配置」手动对比合并。其他工作流仍会独立执行。
 4. **提交并推送**。在 GitHub Desktop 打开该项目，选中新文件，填写摘要（例如 Add CI checks），点击 Commit，再点击 Push origin。分支受保护时请新建分支并提交 PR。以后每次推送或发起 PR 都会自动检查，即使 AICR 已关闭。

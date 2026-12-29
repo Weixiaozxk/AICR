@@ -85,13 +85,31 @@ async function agent(role,rules,diff){
       const child=spawn('codex',['exec','--ephemeral','--skip-git-repo-check','--ignore-user-config',
         '--sandbox','read-only','--output-schema','schema.json','-o','out.json','-'],
         {cwd:dir,stdio:['pipe','ignore','ignore'],timeout:300000,windowsHide:true})
-      child.on('error',reject)
+      child.on('error',err=>reject(err.code==='ENOENT'?Error('找不到 Codex CLI，请安装并登录后重启工作台'):err))
       child.stdin.on('error',reject)
       child.on('close',code=>code===0?resolve():reject(Error(role+' Codex 执行失败或超时，请检查 CLI 版本和登录状态')))
       child.stdin.end(prompt)
     })
     return JSON.parse(readFileSync(join(dir,'out.json'),'utf8'))
   }finally{rmSync(dir,{recursive:true,force:true})}
+}
+
+export async function reviewBatches(batches,progress=()=>{}){
+  const rules=loadRules(), files=new Map()
+  const results=Object.fromEntries(roles.map(role=>[role,{findings:[]}]))
+  for(const [index,diff] of batches.entries()){
+    if(!diff.trim()||Buffer.byteLength(diff)>80000)throw Error('无效的评审批次')
+    const current=anchors(diff)
+    progress(index+1,batches.length)
+    const answers=await Promise.allSettled(roles.map(role=>agent(role,rules,diff)))
+    for(const a of answers)if(a.status==='rejected')throw a.reason
+    const batch=Object.fromEntries(roles.map((role,i)=>[role,answers[i].value]))
+    summarize(rules,current,batch)
+    for(const [file,lines] of current)files.set(file,lines)
+    for(const role of roles)results[role].findings.push(...batch[role].findings)
+  }
+  if(!files.size)throw Error('缺少可评审的源码')
+  return summarize(rules,files,results)
 }
 
 function save(name,data){writeFileSync('.aicr/'+name,typeof data==='string'?data:JSON.stringify(data,null,2))}
