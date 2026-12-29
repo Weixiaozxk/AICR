@@ -6,6 +6,7 @@ import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {fileURLToPath} from 'node:url'
 import {loadRules,summarize} from './review.mjs'
+import {configure} from './pipeline.mjs'
 
 const run=promisify(execFile)
 const desktop=process.argv.includes('--desktop')
@@ -26,7 +27,9 @@ function demo(){
   return {demo:true,name:'shop-service',base:'main',head:'feature/cart-discount',...summarize(loadRules(),files,results)}
 }
 let busy=false
-async function review({repo,base,head}){
+async function review({repo,base,head,scope}){
+  if(scope==='latest'){base='HEAD~1';head='HEAD'}
+  if(scope==='all'){base='全部已提交文件';head='HEAD'}
   if(!isAbsolute(repo)||!base||!head||[base,head].some(x=>typeof x!=='string'||x.startsWith('-')||/\s/.test(x))) throw Error('请输入绝对路径和有效的 Git 版本')
   let cwd
   try{cwd=realpathSync(repo)}catch{throw Error('找不到仓库目录，请检查路径和读取权限。')}
@@ -34,8 +37,10 @@ async function review({repo,base,head}){
   try{
     const git=async (...args)=>(await run('git',args,{cwd,timeout:10000,windowsHide:true})).stdout.trim()
     const ref=x=>git('rev-parse','--verify','--end-of-options',x+'^{commit}')
-    const end=await ref(head)
-    const start=await git('merge-base',await ref(base),end)
+    const end=await ref(head).catch(()=>{throw Error('未找到待审提交，请确认已安装 Git，并已在仓库中提交代码。')})
+    const start=scope==='all'?'--snapshot':await ref(base).then(x=>git('merge-base',x,end)).catch(()=>{
+      throw Error(scope==='latest'?'最近一次改动需要至少两次提交。首次提交可选“全部已提交文件”。':'找不到对比版本或共同祖先，请检查分支。')
+    })
     if(start===end) throw Error('没有新增提交，请检查对比版本。')
     try{
       await run(process.execPath,[script,start,end],{cwd:dir,windowsHide:true,timeout:330000,env:{...process.env,AICR_REPO:cwd}})
@@ -47,15 +52,23 @@ async function review({repo,base,head}){
 }
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   if('http://'+req.headers.host!==origin){res.writeHead(403).end();return}
   const send=(code,data)=>res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(data))
   try{
     if(req.url==='/'&&req.method==='GET') return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(readFileSync(new URL('index.html',import.meta.url)))
-    if(req.url==='/init')return send(200,{rules:loadRules(),demo:demo(),cwd:desktop?'':process.cwd()})
-    if(req.url!=='/run'||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求无效'})
+    if(req.url==='/pipeline.js'&&req.method==='GET')return res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'}).end(readFileSync(new URL('pipeline.js',import.meta.url)))
+    if(req.url==='/init')return send(200,{rules:loadRules(),demo:demo(),cwd:desktop?'':process.cwd(),picker:process.platform==='win32'})
+    if(!['/run','/pipeline','/folder'].includes(req.url)||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求无效'})
     let body=''
     for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>8192)throw Error('请求过长')}
+    if(req.url==='/pipeline')return send(200,configure(JSON.parse(body)))
+    if(req.url==='/folder'){
+      if(process.platform!=='win32')throw Error('请粘贴项目绝对路径')
+      const command='[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Windows.Forms; $d=New-Object System.Windows.Forms.FolderBrowserDialog; $d.ShowNewFolderButton=$false; if($d.ShowDialog() -eq "OK"){[Console]::Write($d.SelectedPath)}'
+      const result=await run(join(process.env.SystemRoot,'System32/WindowsPowerShell/v1.0/powershell.exe'),['-NoProfile','-STA','-Command',command],{windowsHide:true,timeout:120000})
+      return send(200,{path:result.stdout.trim()})
+    }
     if(busy)return send(409,{error:'已有评审运行中'})
     busy=true
     try{send(200,await review(JSON.parse(body)))}finally{busy=false}

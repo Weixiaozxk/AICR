@@ -22,11 +22,32 @@ node review/ui.mjs
 
 Open the [local dashboard](http://127.0.0.1:4317). It starts with an offline example. The interface and model feedback are in Chinese. Export JSON before refreshing the page to keep your results.
 
-## Review your project
+## Set up CI/CD for your own repository
+
+**Try it first.** Visit [AICR Actions](https://github.com/Weixiaozxk/AICR/actions), open a CI run and click a test job to see its logs. Those runs check AICR itself. To check your project, follow these steps.
+
+![CI/CD wizard with npm tests and optional artifact delivery](docs/pipeline.png)
+
+1. **Select your project.** Install Git, host your repository on GitHub and enable Actions. Choose **CI/CD** in the sidebar. Use **选择文件夹** (Choose folder) on Windows or paste the absolute path to your Git root. Click **检测项目** (Detect project). No Codex login is needed.
+2. **Pick a template.** See the table below. Start with tests only and review the commands before enabling artifact delivery.
+3. **Write the workflow.** Click **写入项目** (Write to project) to create `.github/workflows/aicr-checks.yml` locally. If it already exists, use **复制配置** (Copy configuration) to compare and merge manually. Other workflows continue to run independently.
+4. **Commit and push.** In GitHub Desktop select the new file, enter a summary such as Add CI checks, click Commit and then Push origin. Use a branch and PR for protected branches. Future pushes and PRs trigger checks even when AICR is closed.
+5. **Check results.** Follow the link at the bottom of the wizard or open **Actions → AICR checks** in your GitHub repository. Green means the selected checks passed. For red runs, inspect the failing step under **verify**. Once the workflow reaches the default branch, use **Run workflow** for manual runs.
+
+| Template | Checks | Optional delivery |
+| --- | --- | --- |
+| Basic | Detect unresolved Git merge markers only | None |
+| Node.js built-in | `node --test` without installing packages | None |
+| Node.js npm | `npm ci` and `npm test` with package-lock.json and a test script | Requires build script producing dist/ |
+| Python pytest | Python 3.12, optional requirements.txt, then pytest | Requires wheel support |
+
+**Download builds.** Enable **测试通过后打包交付** (Build after tests). On successful pushes and manual runs, download dist/ under **Artifacts → build** within seven days. PR builds skip uploading. Keep secrets out of dist/. Generated workflows do not deploy, publish releases or call Codex. To block merging on failures, make verify a required check in your GitHub repository rules.
+
+## Local AI review
 
 1. Install Git and the Codex CLI. Verify that `git --version` and `codex login status` work.
-2. Choose **新建评审** (New review). Enter the absolute path to a trusted local repository, the base branch and the head, for example `origin/main` and `HEAD`.
-3. Confirm you have permission to send the patch to the model, then choose **开始评审** (Start review). AICR compares the merge base with the head, excluding uncommitted changes. Each live review starts three sessions and may incur charges.
+2. Choose **新建评审** (New review). Choose a trusted Git checkout. The default compares the two most recent commits. You can also select all committed files for small text projects (patch limit 80,000 bytes) or enter custom Git refs. After a review, select 上次评审之后 to compare against the last reviewed commit for that path in this page session.
+3. Confirm you have permission to send the patch to the model, then choose **开始评审** (Start review). Full review sends the complete committed content. Exclude sensitive files first. All modes ignore uncommitted changes. Each live review starts three sessions and may incur charges.
 
 For the CLI, run these commands inside the **AICR checkout**. The final command reviews that checkout itself. Use the UI to select a different repository.
 

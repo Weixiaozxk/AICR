@@ -1,13 +1,53 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {spawnSync} from 'node:child_process'
-import {mkdtempSync,readFileSync,rmSync,existsSync} from 'node:fs'
+import {spawnSync,execFileSync} from 'node:child_process'
+import {mkdtempSync,readFileSync,rmSync,existsSync,writeFileSync,mkdirSync,symlinkSync} from 'node:fs'
+import {workflow,configure} from './pipeline.mjs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {loadRules,anchors,summarize} from './review.mjs'
 
 const rules=loadRules()
+function fixture(t){
+  const repo=mkdtempSync(join(tmpdir(),'aicr-project-'))
+  t.after(()=>rmSync(repo,{recursive:true,force:true}))
+  execFileSync('git',['init','-q'],{cwd:repo})
+  return repo
+}
+test('检测仓库并预览配置，写入时不覆盖原文件',t=>{
+  const repo=fixture(t)
+  execFileSync('git',['remote','add','origin','git@github.com:example/shop.git'],{cwd:repo})
+  writeFileSync(join(repo,'package.json'),'{}')
+  writeFileSync(join(repo,'package-lock.json'),'{}')
+  const preview=configure({repo})
+  assert.equal(preview.slug,'example/shop')
+  assert.equal(preview.type,'npm')
+  assert.ok(!existsSync(join(repo,'.github')))
+  const result=configure({repo,delivery:true,install:true})
+  const file=join(repo,'.github/workflows/aicr-checks.yml')
+  assert.equal(readFileSync(file,'utf8'),result.yaml)
+  assert.throws(()=>configure({repo,install:true}),/已存在/)
+  assert.equal(readFileSync(file,'utf8'),result.yaml)
+})
+test('拒绝跨目录写入配置',t=>{
+  const repo=fixture(t)
+  const target=join(repo,'other')
+  mkdirSync(target)
+  symlinkSync(target,join(repo,'.github'),process.platform==='win32'?'junction':'dir')
+  assert.throws(()=>configure({repo,install:true}),/普通目录/)
+  assert.ok(!existsSync(join(target,'workflows')))
+})
+test('各模板使用只读权限，交付仅按需启用',()=>{
+  for(const type of ['npm','python','node','basic']){
+    assert.match(workflow(type),/contents: read/)
+    assert.doesNotMatch(workflow(type),/upload-artifact|secrets\./)
+  }
+  assert.match(workflow('python',true),/--wheel/)
+  assert.match(workflow('npm',true),/npm run build/)
+  assert.throws(()=>workflow('basic',true))
+  assert.throws(()=>workflow('unknown'))
+})
 const files=anchors('diff --git a/a b/a\n--- a/a\n+++ b/a\n@@ -1 +1,3 @@\n x\n+y\n+z')
 const issue={rule:'QA-01',path:'a',line:1,risk:'缺回归测试',fix:'覆盖零值'}
 function run(...findings){

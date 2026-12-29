@@ -21,7 +21,7 @@ try {
     Add-BundleFile $node 'node.exe'
     Add-BundleFile $license 'node-LICENSE.txt'
     Add-BundleFile LICENSE 'LICENSE.txt'
-    foreach ($file in 'ui.mjs','review.mjs','index.html') { Add-BundleFile "review/$file" "review/$file" }
+    foreach ($file in 'ui.mjs','review.mjs','index.html','pipeline.mjs','pipeline.js') { Add-BundleFile "review/$file" "review/$file" }
     Get-ChildItem review/rules/*.json | ForEach-Object { Add-BundleFile $_.FullName "review/rules/$($_.Name)" }
 } finally { $zip.Dispose(); $stream.Dispose() }
 

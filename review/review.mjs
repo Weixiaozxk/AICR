@@ -107,7 +107,8 @@ async function main(){
   if(!base) throw Error('请指定 base SHA 和可选 head SHA')
   const demo=base==='--demo'
   const commit=ref=>git('rev-parse','--verify','--end-of-options',ref+'^{commit}').trim()
-  const range=demo?[]:[commit(base),commit(head)]
+  const emptyTree=()=>execFileSync('git',['hash-object','-t','tree','--stdin'],{cwd:process.env.AICR_REPO||process.cwd(),encoding:'utf8',input:''}).trim()
+  const range=demo?[]:[base==='--snapshot'?emptyTree():commit(base),commit(head)]
   const diff=demo?'diff --git a/cart.js b/cart.js\n--- a/cart.js\n+++ b/cart.js\n@@ -1 +1 @@\n-return total\n+return total || 99\n':
     git('-c','core.quotePath=false','diff','--no-ext-diff','--no-textconv','--no-renames','--src-prefix=a/','--dst-prefix=b/',...range,'--')
   if(!diff.trim()||Buffer.byteLength(diff)>80000) throw Error('补丁为空或超过 80 KB，请检查范围或拆分 MR')
