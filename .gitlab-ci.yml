@@ -1,0 +1,52 @@
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+
+stages: [verify, review, signoff]
+default:
+  image: node:24-bookworm
+
+verify:
+  stage: verify
+  script:
+    - node review/review.mjs --check
+    - node --test review/test.mjs
+    # 接入项目后在这里追加实际构建、lint 和业务测试
+
+aicr:
+  stage: review
+  tags: [aicr-isolated]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - node review/review.mjs "$CI_MERGE_REQUEST_DIFF_BASE_SHA" "$CI_COMMIT_SHA"
+  artifacts:
+    when: always
+    expire_in: 7 days
+    paths: [.aicr/report.json, .aicr/report.md, .aicr/quality.json]
+    reports:
+      codequality: .aicr/quality.json
+
+.signoff:
+  stage: signoff
+  when: manual
+  allow_failure: false
+  dependencies: []
+  script:
+    - echo "$GITLAB_USER_LOGIN approved $CI_COMMIT_SHA"
+
+api-owner:
+  extends: .signoff
+  environment: review/api
+  rules:
+    - changes: ['api/**/*']
+
+web-owner:
+  extends: .signoff
+  environment: review/web
+  rules:
+    - changes: ['web/**/*']
+
+maintainer:
+  extends: .signoff
+  environment: review/maintainer

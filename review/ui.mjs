@@ -1,0 +1,68 @@
+import http from 'node:http'
+import {readFileSync,mkdtempSync,rmSync,realpathSync} from 'node:fs'
+import {join,isAbsolute,basename} from 'node:path'
+import {tmpdir} from 'node:os'
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+import {fileURLToPath} from 'node:url'
+import {loadRules,summarize} from './review.mjs'
+
+const run=promisify(execFile)
+const desktop=process.argv.includes('--desktop')
+let origin
+const script=fileURLToPath(new URL('review.mjs',import.meta.url))
+const samples=[
+  ['correctness','COR-01','src/cart/total.ts',42,'订单金额为零时错误地返回默认价格','改用空值合并运算符，保留合法的零金额。','return total || 99','return total ?? 99'],
+  ['testing','QA-01','tests/cart.test.ts',28,'缺少优惠券全额抵扣的回归测试','添加抵扣后应付金额为 0 的断言。'],
+  ['testing','QA-01','src/cart/discount.ts',16,'折扣计算缺少小数舍入边界用例','对 19.99 元打九折的结果按分断言。']
+]
+function demo(){
+  const results={correctness:{findings:[]},security:{findings:[]},testing:{findings:[]}}
+  const files=new Map()
+  for(const [role,rule,path,line,risk,fix,before,after] of samples){
+    files.set(path,new Set([line]))
+    results[role].findings.push({rule,path,line,risk,fix,before,after})
+  }
+  return {demo:true,name:'shop-service',base:'main',head:'feature/cart-discount',...summarize(loadRules(),files,results)}
+}
+let busy=false
+async function review({repo,base,head}){
+  if(!isAbsolute(repo)||!base||!head||[base,head].some(x=>typeof x!=='string'||x.startsWith('-')||/\s/.test(x))) throw Error('请输入绝对路径和有效的 Git 版本')
+  let cwd
+  try{cwd=realpathSync(repo)}catch{throw Error('找不到仓库目录，请检查路径和读取权限。')}
+  const dir=mkdtempSync(join(tmpdir(),'review-ui-'))
+  try{
+    const git=async (...args)=>(await run('git',args,{cwd,timeout:10000,windowsHide:true})).stdout.trim()
+    const ref=x=>git('rev-parse','--verify','--end-of-options',x+'^{commit}')
+    const end=await ref(head)
+    const start=await git('merge-base',await ref(base),end)
+    if(start===end) throw Error('没有新增提交，请检查对比版本。')
+    try{
+      await run(process.execPath,[script,start,end],{cwd:dir,windowsHide:true,timeout:330000,env:{...process.env,AICR_REPO:cwd}})
+    }catch(e){if(e.code!==1) throw Error(e.stderr?.trim()||'评审执行失败')}
+    const report=JSON.parse(readFileSync(join(dir,'.aicr/report.json'),'utf8'))
+    if(!Number.isInteger(report.score)) throw Error('报告不完整，请检查 Codex CLI')
+    return {...report,name:basename(cwd),base,head}
+  }finally{rmSync(dir,{recursive:true,force:true})}
+}
+const server=http.createServer(async(req,res)=>{
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+  if('http://'+req.headers.host!==origin){res.writeHead(403).end();return}
+  const send=(code,data)=>res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(data))
+  try{
+    if(req.url==='/'&&req.method==='GET') return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(readFileSync(new URL('index.html',import.meta.url)))
+    if(req.url==='/init')return send(200,{rules:loadRules(),demo:demo(),cwd:desktop?'':process.cwd()})
+    if(req.url!=='/run'||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求无效'})
+    let body=''
+    for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>8192)throw Error('请求过长')}
+    if(busy)return send(409,{error:'已有评审运行中'})
+    busy=true
+    try{send(200,await review(JSON.parse(body)))}finally{busy=false}
+  }catch(e){send(400,{error:e.message.slice(0,500)})}
+})
+server.listen(desktop?0:4317,'127.0.0.1',()=>{
+  origin='http://127.0.0.1:'+server.address().port
+  console.log(origin)
+})
+if(desktop) process.stdin.resume().on('end',()=>process.exit())

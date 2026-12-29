@@ -1,0 +1,11 @@
+/.aicr/
+/dist/
+/.build/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,8 @@
+[Maintainer]
+* @example/maintainers
+
+[API]
+/api/ @example/api
+
+[Web]
+/web/ @example/web
