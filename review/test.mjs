@@ -4,6 +4,85 @@ import {spawnSync,execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,rmSync,existsSync,writeFileSync,mkdirSync,symlinkSync} from 'node:fs'
 import {workflow,configure} from './pipeline.mjs'
 import {plan,execute} from './local-ci.mjs'
+import {environment} from './environment.mjs'
+import {folderPlan,focus} from './folder.mjs'
+import {remoteCommand,deliver} from './delivery.mjs'
+
+test('独立文件夹识别 Linux 与 MCU，排除隐藏、二进制及未勾选文件',t=>{
+  const repo=mkdtempSync(join(tmpdir(),'no-git-'))
+  t.after(()=>rmSync(repo,{recursive:true,force:true}))
+  writeFileSync(join(repo,'led.c'),'#include <linux/module.h>')
+  writeFileSync(join(repo,'startup_board.S'),'reset_handler:')
+  writeFileSync(join(repo,'.private.h'),'hidden')
+  writeFileSync(join(repo,'invalid.c'),Buffer.from([255]))
+  const full=folderPlan({repo})
+  assert.equal(full.info.profile,'both')
+  assert.equal(full.info.all.length,2)
+  assert.deepEqual(full.info.skipped,['invalid.c'])
+  const part=folderPlan({repo,selected:['led.c']})
+  assert.equal(part.info.profile,'linux')
+  assert.ok(!part.batches.join('').includes('reset_handler'))
+  assert.match(focus('both'),/DMA/)
+  assert.match(focus('both'),/RTOS/)
+  assert.equal(folderPlan({repo,selected:['startup_board.S']}).info.profile,'mcu')
+  assert.notEqual(part.info.id,folderPlan({repo,mode:'mcu',selected:['led.c']}).info.id)
+  writeFileSync(join(repo,'led.c'),'changed')
+  assert.notEqual(full.info.id,folderPlan({repo}).info.id)
+})
+
+test('大文件按行分批并保留原始位置',t=>{
+  const repo=mkdtempSync(join(tmpdir(),'chunks-'))
+  t.after(()=>rmSync(repo,{recursive:true,force:true}))
+  writeFileSync(join(repo,'驱动.c'),'int value;\n'.repeat(17000))
+  const {batches}=folderPlan({repo})
+  assert.ok(batches.length>1)
+  let next=1
+  for(const b of batches){
+    assert.ok(Buffer.byteLength(b)<=80000)
+    for(const line of anchors(b).get('驱动.c'))assert.equal(line,next++)
+  }
+  assert.equal(next,17001)
+})
+
+test('交付拒绝未确认、路径穿越和无效目标，临时文件及时清理',async()=>{
+  const input={target:'github',name:'app.zip',repo:'example/app',tag:'v1'}
+  const data=Buffer.from('test')
+  await assert.rejects(deliver(input,data),/确认/)
+  assert.throws(()=>remoteCommand({...input,name:'../app.zip'}))
+  assert.throws(()=>remoteCommand({...input,tag:'--help'}))
+  assert.throws(()=>remoteCommand({...input,target:'ssh',host:'-o',dir:'/tmp'}))
+  const [exe,args]=remoteCommand({...input,target:'server',host:'user@dev',dir:'/srv/files'})
+  assert.equal(exe,'scp')
+  assert.match(args.at(-1),/^user@dev:\/srv\/files\/.*-app.zip$/)
+  assert.ok(args.includes('StrictHostKeyChecking=yes'))
+  let staging
+  await deliver({...input,confirm:true},data,async(tool,argv,{cwd})=>{
+    staging=cwd
+    assert.equal(tool,'gh')
+    assert.equal(argv.includes('--clobber'),false)
+    assert.deepEqual(readFileSync(join(cwd,input.name)),data)
+  })
+  assert.ok(staging&&!existsSync(staging))
+})
+
+test('缺少 CLI 时只报告未找到，不尝试安装或登录',async()=>{
+  const env=await environment(()=>undefined,()=>assert.fail('不应执行命令'))
+  assert.equal(env.codex.state,'missing')
+  assert.equal(env.git.state,'missing')
+})
+test('环境检查只执行版本和登录状态查询，不返回原始输出',async()=>{
+  for(const [ok,text,expected] of [[true,'Logged in using ChatGPT','ready'],[false,'Not logged in','signedOut'],[false,'Could not find home directory','unknown']]){
+    const calls=[]
+    const env=await environment(name=>name,async (name,args)=>{
+      calls.push([name,...args].join(' '))
+      if(args[0]==='--version')return {ok:true,text:name==='git'?'git version 2.50.0.windows.1':'codex-cli 0.123.0'}
+      return {ok,text:text+'\nprivate-output'}
+    })
+    assert.deepEqual(calls.sort(),['codex --version','codex login status','git --version'])
+    assert.equal(env.codex.login,expected)
+    assert.equal(JSON.stringify(env).includes('private-output'),false)
+  }
+})
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'

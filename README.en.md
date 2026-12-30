@@ -1,10 +1,10 @@
-# AICR · AI Code Review Workbench
+# BoardLens-AICR · Code review for Linux, MCUs and more
 
 [简体中文](README.md) | **English**
 
-Review committed Git changes with three independent Codex sessions covering correctness, security and test coverage. AICR combines their findings into a scored list with file locations and suggested fixes. Inspect results locally or use exit codes to block risky changes in CI.
+Review source folders or committed Git changes with three independent Codex sessions covering correctness, security and test coverage. AICR combines their findings into a scored list with file locations and suggested fixes. Inspect results locally or use exit codes to block risky changes in CI.
 
-[Windows x64 releases](https://github.com/Weixiaozxk/AICR/releases/latest) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Windows x64 releases](https://github.com/Weixiaozxk/BoardLens-AICR/releases/latest) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 ![Offline demo of the Chinese dashboard showing a score, three reviewers and findings](docs/dashboard.png)
 
@@ -15,12 +15,56 @@ Review committed Git changes with three independent Codex sessions covering corr
 **From source**, use Node.js 22 or 24. No npm dependencies are required.
 
 ```sh
-git clone https://github.com/Weixiaozxk/AICR.git
-cd AICR
+git clone https://github.com/Weixiaozxk/BoardLens-AICR.git
+cd BoardLens-AICR
 node review/ui.mjs
 ```
 
-Open the [local dashboard](http://127.0.0.1:4317). It starts with an offline example. The interface and model feedback are in Chinese. Export JSON before refreshing the page to keep your results.
+Open the [local dashboard](http://127.0.0.1:4317). Screenshots use sample login status, paths and files. The dashboard starts with an offline example. The interface and model feedback are in Chinese. Export JSON before refreshing the page to keep your results.
+
+## First launch · Environment
+
+At startup AICR checks Codex CLI and Git versions on PATH, queries Codex login status and shows the current Node.js version. **It never installs, updates, signs in or calls a model automatically.** AICR does not store login credentials. The demo and GitHub Actions wizard work without Codex.
+
+Open **环境设置 → 查看官方安装说明** and confirm to visit the [official instructions](https://developers.openai.com/codex/cli/). Installation is your choice. Run `codex login` yourself if needed, then click **重新检测** (Recheck). Quit from the tray and restart after installation or PATH changes. For unconfirmed status, check `codex login status` in a terminal.
+
+## AI Review · Review a folder directly
+
+Sign in to Codex CLI. **No Git, SDK, compiler or test framework is required.** For example, select a folder containing uart.c and its headers to review an MCU interrupt handler.
+
+![Folder review with Linux and MCU sources detected](docs/folder.png)
+
+1. Open **AI Review**. On Windows use **选择文件夹** (Choose folder). Elsewhere paste the absolute path and click **扫描文件** (Scan). Scanning reads local files without running project scripts.
+2. Check the suggested profile or choose one manually. The same three roles cover correctness, security and tests. Specialist instructions run in those sessions without additional roles.
+3. Filter and select files. Filtering only changes visibility. Select all and Clear affect visible rows. Click **重新计算范围** (Recalculate) after edits. Check the file list and estimated usage before consenting. Three sessions run per batch and may incur charges.
+4. Open findings for paths, line numbers and fixes. Export JSON from the overview. To compare Git revisions instead, choose **对比 Git 提交** in the upper right.
+
+| Profile | Focus |
+| --- | --- |
+| General | General review of C/C++, Python, JavaScript, Java, Rust, Go, shell, RTL and other text sources |
+| Linux | Driver cleanup, locks and IRQs, DMA, user pointers, device trees and power management |
+| MCU | Register updates, ISR shared state, RTOS, timer wraparound, watchdogs and flash power loss |
+| Linux + MCU | Both profiles for projects with host and firmware code |
+
+Automatic selection uses filenames and code patterns. This is static review of selected UTF-8 files. It does not compile kernels or firmware, verify hardware timing or flash devices. Supported names include .c, .h, .cpp, .S, .ld, .dts, .dtsi, Kbuild and Kconfig. See the [scanner](review/folder.mjs). Uncommitted files are eligible and .gitignore is not applied. Hidden entries, symlinks and some build directories are skipped. Empty, non-UTF-8, over 2 MB or excessively long-line files appear as exclusions. Deselect sensitive files.
+
+Scan at most 5,000 candidate files and 50 MB. Long sources are split by line with original line numbers. Each review supports up to eight independent batches of 80,000 patch bytes each. Batches do not share context. Select a driver or module subdirectory for large kernel trees.
+
+## CD delivery · Choose the destination
+
+Open **CD 交付** and select the latest successful local CI artifact or an existing file. Manually selected files have not passed AICR verification. To keep just the report, export JSON from the overview. **Completing a review never uploads files automatically.**
+
+![Example CD destination selection](docs/delivery.png)
+
+| Destination | Behavior and requirements |
+| --- | --- |
+| Browser download (default) | Uses browser download settings |
+| Local or mounted directory | Choose a location in the Edge or Chrome native save dialog |
+| GitHub Release | Requires authenticated gh CLI and an existing owner/repo and release tag. Public repositories expose attachments publicly. Existing names are not overwritten |
+| Artifact server / Linux host | Uses scp to copy to an existing absolute directory with a unique filename prefix. Configure noninteractive SSH keys, trusted host fingerprints and write permissions first. No remote execution |
+| Mounted MCU firmware volume | For drag-and-drop devices only. Choose a compatible UF2, HEX or BIN in the native save dialog. Writing can trigger immediate flashing or reset. Verify the device yourself |
+
+Remote transfers pass through the local service and accept files up to 100 MB. Use standard filenames starting with a letter or digit and no spaces. Accepted formats include ZIP, wheel, ELF, KO and DTB. See [delivery code](review/delivery.mjs). No direct J-Link, ST-Link or serial flashing. Verify the target, version, permissions and backups before delivery.
 
 ## One-click local CI · No GitHub upload required
 
@@ -46,9 +90,9 @@ Limit of 5,000 files and 100 MB. Only listed UTF-8 source files go to the model.
 
 ## GitHub cloud CI/CD
 
-**Try it first.** Visit [AICR Actions](https://github.com/Weixiaozxk/AICR/actions), open a CI run and click a test job to see its logs. Those runs check AICR itself. To check your project, follow these steps.
+**Try it first.** Visit [AICR Actions](https://github.com/Weixiaozxk/BoardLens-AICR/actions), open a CI run and click a test job to see its logs. Those runs check AICR itself. To check your project, follow these steps.
 
-![CI/CD wizard with npm tests and optional artifact delivery](docs/pipeline.png)
+![GitHub Actions setup wizard](docs/pipeline.png)
 
 1. **Select your project.** Install Git, host your repository on GitHub and enable Actions. Choose **CI/CD → GitHub Actions** in the sidebar. Use **选择文件夹** (Choose folder) on Windows or paste the absolute path to your Git root. Click **检测项目** (Detect project). No Codex login is needed.
 2. **Pick a template.** See the table below. Start with tests only and review the commands before enabling artifact delivery.
@@ -65,10 +109,10 @@ Limit of 5,000 files and 100 MB. Only listed UTF-8 source files go to the model.
 
 **Download builds.** Enable **测试通过后打包交付** (Build after tests). On successful pushes and manual runs, download dist/ under **Artifacts → build** within seven days. PR builds skip uploading. Keep secrets out of dist/. Generated workflows do not deploy, publish releases or call Codex. To block merging on failures, make verify a required check in your GitHub repository rules.
 
-## Local AI review
+## Git revision review
 
 1. Install Git and the Codex CLI. Verify that `git --version` and `codex login status` work.
-2. Choose **新建评审** (New review). Choose a trusted Git checkout. The default compares the two most recent commits. You can also select all committed files for small text projects (patch limit 80,000 bytes) or enter custom Git refs. After a review, select 上次评审之后 to compare against the last reviewed commit for that path in this page session.
+2. Choose **AI Review → 对比 Git 提交** (Compare Git revisions). Choose a trusted Git checkout. The default compares the two most recent commits. You can also select all committed files for small text projects (patch limit 80,000 bytes) or enter custom Git refs. After a review, select 上次评审之后 to compare against the last reviewed commit for that path in this page session.
 3. Confirm you have permission to send the patch to the model, then choose **开始评审** (Start review). Full review sends the complete committed content. Exclude sensitive files first. All modes ignore uncommitted changes. Each live review starts three sessions and may incur charges.
 
 For the CLI, run these commands inside the **AICR checkout**. The final command reviews that checkout itself. Use the UI to select a different repository.

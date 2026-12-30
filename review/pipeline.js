@@ -21,7 +21,7 @@ const profiles={
 let currentProject='',lastCI=null
 function cloudPage(){
   page.innerHTML=ciTabs()+`<div class="hero"><div><h1>CI/CD 流水线</h1><p>在 GitHub 上自动检查每次提交与合并请求，测试通过后可交付构建包。</p></div>
-    <a class="external" href="https://github.com/Weixiaozxk/AICR/actions" target="_blank" rel="noopener">查看 AICR 运行示例 ↗</a></div>
+    <a class="external" href="https://github.com/Weixiaozxk/BoardLens-AICR/actions" target="_blank" rel="noopener">查看 AICR 运行示例 ↗</a></div>
     <div class="cards ciCards">
     <section class="box"><h2>${badge('01')}　选择项目</h2><p>指定本机 Git 仓库，检测项目类型。</p></section>
     <section class="box"><h2>${badge('02')}　生成配置</h2><p>预览自动检查和可选的打包步骤。</p></section>
@@ -176,7 +176,7 @@ function renderSteps(){
   if(task?.done){
     area.innerHTML+='<div class="pad"><p>'+esc(task.error||'产物仅在本次服务中保留，请在下一次运行前下载。')+'</p>'+
       (task.report?'<button id="localReport">评审报告 · '+task.report.score+' 分</button> ':'')+
-      (task.download?'<button class="primary" id="getBuild">下载 '+esc(task.download)+'</button>':'')+'</div>'
+      (task.download?'<button class="primary" id="getBuild">下载 '+esc(task.download)+'</button> <button onclick="draw(7)">选择 CD 目标</button>':'')+'</div>'
     if(task.report)document.getElementById('localReport').onclick=()=>openReport(records.findIndex(x=>x.localId===task.token))
     if(task.download)document.getElementById('getBuild').onclick=async()=>{
       try{

@@ -5,8 +5,11 @@ import {tmpdir} from 'node:os'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {fileURLToPath} from 'node:url'
-import {loadRules,summarize} from './review.mjs'
+import {loadRules,summarize,reviewBatches} from './review.mjs'
+import {folderPlan,focus} from './folder.mjs'
+import {deliver} from './delivery.mjs'
 import {configure} from './pipeline.mjs'
+import {environment} from './environment.mjs'
 import {plan,execute} from './local-ci.mjs'
 import {randomUUID} from 'node:crypto'
 
@@ -30,6 +33,7 @@ function demo(){
 }
 let busy=false
 let job,artifact,preview
+let folderId,folderJob,transferring=false
 async function review({repo,base,head,scope}){
   if(scope==='latest'){base='HEAD~1';head='HEAD'}
   if(scope==='all'){base='全部已提交文件';head='HEAD'}
@@ -62,9 +66,46 @@ const server=http.createServer(async(req,res)=>{
     if(req.url==='/'&&req.method==='GET') return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(readFileSync(new URL('index.html',import.meta.url)))
     if(req.url==='/pipeline.js'&&req.method==='GET')return res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'}).end(readFileSync(new URL('pipeline.js',import.meta.url)))
     if(req.url==='/init')return send(200,{rules:loadRules(),demo:demo(),cwd:desktop?'':process.cwd(),picker:process.platform==='win32'})
-    if(!['/run','/pipeline','/folder','/plan','/start','/status','/package'].includes(req.url)||req.method!=='POST'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403,{error:'请求无效'})
+    if(req.url==='/workspace.js'&&req.method==='GET')return res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'}).end(readFileSync(new URL('workspace.js',import.meta.url)))
+    if(req.method!=='POST'||req.headers.origin!==origin)return send(403,{error:'请求无效'})
+    if(req.url==='/deliver'&&req.headers['content-type']==='application/octet-stream'){
+      if(transferring)return send(409,{error:'正在交付其他文件'})
+      transferring=true
+      try{
+        const options=JSON.parse(decodeURIComponent(req.headers['x-aicr-target']))
+        let length=0
+        const chunks=[]
+        for await(const part of req){
+          length+=part.length
+          if(length>100*1024*1024)throw Error('文件超过 100 MB')
+          chunks.push(part)
+        }
+        return send(200,await deliver(options,Buffer.concat(chunks)))
+      }finally{transferring=false}
+    }
+    if(!['/environment','/run','/pipeline','/folder','/plan','/start','/status','/package','/scan','/review-folder','/progress'].includes(req.url)||req.headers['content-type']!=='application/json')return send(403,{error:'请求无效'})
+    if(req.url==='/environment')return send(200,await environment())
     let body=''
-    for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>8192)throw Error('请求过长')}
+    for await(const chunk of req.setEncoding('utf8')){body+=chunk;if(body.length>1024*1024)throw Error('请求过长')}
+    if(req.url==='/progress'){
+      if(!folderJob||JSON.parse(body).token!==folderJob.token)return send(404,{error:'任务已失效'})
+      return send(200,folderJob)
+    }
+    if(req.url==='/scan'||req.url==='/review-folder'){
+      if(busy)return send(409,{error:'已有任务运行中'})
+      const input=JSON.parse(body)
+      const {info,batches}=folderPlan(input)
+      if(req.url==='/scan'){folderId=info.id;return send(200,info)}
+      if(input.consent!==true||input.id!==folderId||input.id!==info.id)throw Error('内容或范围已变化，请重新扫描')
+      if(!info.count||info.count>8)throw Error('请选择 1 至 8 批源码')
+      folderId=null;busy=true
+      const state=folderJob={token:randomUUID(),done:false,current:0}
+      send(200,{token:state.token})
+      reviewBatches(batches,i=>{state.current=i},focus(info.profile))
+        .then(report=>{state.report={...report,name:info.name,head:'文件夹快照',base:info.label,profile:info.profile,files:info.names,range:['folder',info.id]}})
+        .catch(e=>{state.error=e.message}).finally(()=>{state.done=true;busy=false})
+      return
+    }
     if(req.url==='/status'||req.url==='/package'){
       if(!job||JSON.parse(body).token!==job.token)return send(404,{error:'本次任务已失效'})
       if(req.url==='/status')return send(200,job)

@@ -1,10 +1,10 @@
-# AICR · AI 代码评审工作台
+# BoardLens-AICR · Linux、MCU 与通用代码评审
 
 **简体中文** | [English](README.en.md)
 
-用三个独立的 Codex 会话检查 Git 提交，分别关注功能正确性、安全性和测试覆盖。工作台将发现合并为带文件、行号和修复建议的风险清单。可以在本地查看结果，也可以用退出码阻止有风险的变更进入下一阶段。
+用三个独立的 Codex 会话检查源码文件夹或 Git 提交，分别关注功能正确性、安全性和测试覆盖。工作台将发现合并为带文件、行号和修复建议的风险清单。可以在本地查看结果，也可以用退出码阻止有风险的变更进入下一阶段。
 
-[下载 Windows x64 版](https://github.com/Weixiaozxk/AICR/releases/latest) · [详细指南](docs/guide.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)
+[下载 Windows x64 版](https://github.com/Weixiaozxk/BoardLens-AICR/releases/latest) · [详细指南](docs/guide.zh-CN.md) · [贡献指南](CONTRIBUTING.md) · [MIT 许可](LICENSE)
 
 ![AICR 中文工作台的离线演示，包含评分、三个评审角色和风险清单](docs/dashboard.png)
 
@@ -15,12 +15,56 @@
 **从源码运行**需要 Node.js 22 或 24，无需安装 npm 依赖。
 
 ```sh
-git clone https://github.com/Weixiaozxk/AICR.git
-cd AICR
+git clone https://github.com/Weixiaozxk/BoardLens-AICR.git
+cd BoardLens-AICR
 node review/ui.mjs
 ```
 
-打开 [本地工作台](http://127.0.0.1:4317)。首页使用离线样例，界面语言为中文。评审记录仅保留在当前页面，刷新前请导出 JSON。
+打开 [本地工作台](http://127.0.0.1:4317)。文档截图中的登录状态、路径和文件均为演示数据。首页使用离线样例，界面语言为中文。评审记录仅保留在当前页面，刷新前请导出 JSON。
+
+## 首次打开 · 环境设置
+
+启动时只检查本机 PATH 中的 Codex CLI、Git 版本和 Codex 登录状态，并显示当前 Node.js 版本。**不会自动安装、更新、登录或调用模型**。AICR 不保存登录凭据。未找到 CLI 时也可以使用演示和 GitHub Actions 配置向导。
+
+打开「环境设置 → 查看官方安装说明」，确认后才会打开 [OpenAI 文档](https://developers.openai.com/codex/cli/)。是否安装由你决定。需要登录时自行在终端执行 `codex login`，然后点击「重新检测」。安装后或修改 PATH 后，请从托盘退出并重启应用。未能确认时可在终端用 `codex login status` 排查。
+
+## AI Review · 直接检查文件夹
+
+只需已登录的 Codex CLI，**不用 Git、SDK、编译器或测试框架**。例如检查 MCU 的 UART 中断，选择包含 uart.c 和对应头文件的源码目录即可。
+
+![文件夹评审示例，自动识别 Linux 和 MCU 混合源码](docs/folder.png)
+
+1. 打开侧边栏 **AI Review**。Windows 点「选择文件夹」；其他系统粘贴绝对路径，点击「扫描文件」。扫描只在本机读取文件，不执行项目脚本。
+2. 检查自动推荐的模式，必要时手动切换。三个角色始终检查功能、安全与测试覆盖。专项模式在同样的会话中加入下列检查，不额外增加角色。
+3. 过滤路径并勾选文件。过滤只影响列表显示，全选和清空作用于当前可见项。更改选择后点击「重新计算范围」。核对文件清单与调用次数，确认有权发送后启动。每批使用三个 Codex 会话，可能产生费用。
+4. 在概览按风险级别筛选，展开查看文件、行号和建议，导出 JSON。若想对比两个 Git 版本，可在 AI Review 右上角选「对比 Git 提交」。
+
+| 模式 | 重点 |
+| --- | --- |
+| 通用 | C/C++、Python、JavaScript、Java、Rust、Go、Shell、RTL 等文本源码的通用风险 |
+| Linux | 驱动资源释放、锁与 IRQ、DMA、用户指针、DTS、电源管理 |
+| MCU | 寄存器读改写、ISR 共享状态、RTOS、超时回绕、看门狗和 Flash 掉电 |
+| Linux + MCU | 同时应用两组专项检查，适合主控和固件共存的项目 |
+
+自动识别根据文件名和代码特征推荐。只对勾选的 UTF-8 源码做静态 AI 评审，**不会编译内核或固件、验证硬件时序或执行烧录**。支持 .c、.h、.cpp、.S、.ld、.dts、.dtsi、Kbuild、Kconfig 等，完整清单见 [文件扫描器](review/folder.mjs)。不读取 .gitignore，未提交文件也可能被选中。隐藏项、符号链接和部分生成目录跳过，空文件、非 UTF-8、超过 2 MB 或含超长行的文件会列为排除项。请先排除敏感文件。
+
+扫描上限为 5,000 个候选文件、50 MB。长文件按行拆分并保留源行号，每次最多 8 批，每批补丁最多 80,000 字节。批次之间不共享上下文。大型内核树请按驱动或模块选择子目录。
+
+## CD 交付 · 文件去哪里
+
+点击侧栏 **CD 交付**，选择本次已通过的本地 CI 产物，或自行选择已有文件。手动选择的文件未经本工具验收。只想保留评审报告时，在概览导出 JSON 即可。**评审完成不会自动上传。**
+
+![选择 CD 交付目标的示例](docs/delivery.png)
+
+| 目标 | 行为与准备 |
+| --- | --- |
+| 浏览器下载（默认） | 使用浏览器的下载目录 |
+| 本地或挂载目录 | 通过 Edge / Chrome 原生保存窗口选定路径 |
+| GitHub Release | 用已登录的 gh CLI 上传到已有 owner/repo 和标签。公开仓库的附件会公开，不覆盖同名附件 |
+| 制品服务器 / Linux 主机 | 通过 scp 复制到现有绝对路径。先配置免交互 SSH 密钥、主机指纹及写入权限。文件名附加随机前缀，不执行远程程序 |
+| MCU 挂载式固件盘 | 只适用于支持拖放升级的设备。选用匹配板型的 UF2、HEX 或 BIN，通过原生保存窗口写入。写入可能立即触发烧录或重启，须自行核实设备状态 |
+
+远程交付经本地工作台转发，单文件最多 100 MB，使用英文或数字开头、无空格的标准文件名。支持 ZIP、wheel、ELF、KO、DTB 等格式，详见 [交付实现](review/delivery.mjs)。当前不直接操作 J-Link、ST-Link 或串口烧录器。交付前请核对版本、目标、权限和备份。
 
 ## 本地一键 CI · 不用先上传 GitHub
 
@@ -46,9 +90,9 @@ node review/ui.mjs
 
 ## GitHub 云端 CI/CD
 
-**先体验**　打开 [AICR 的 Actions](https://github.com/Weixiaozxk/AICR/actions)，选择一次 CI 运行，点击测试任务查看日志。这里展示的是 AICR 自己的检查。接入你的仓库请按下列步骤操作。
+**先体验**　打开 [AICR 的 Actions](https://github.com/Weixiaozxk/BoardLens-AICR/actions)，选择一次 CI 运行，点击测试任务查看日志。这里展示的是 AICR 自己的检查。接入你的仓库请按下列步骤操作。
 
-![CI/CD 向导演示，已选择 npm 测试和构建交付](docs/pipeline.png)
+![GitHub Actions 配置向导](docs/pipeline.png)
 
 1. **选择项目**。先安装 Git，将自己的项目托管到 GitHub，确认仓库允许使用 Actions。打开 AICR 左侧 **CI/CD → GitHub Actions**，Windows 点击「选择文件夹」，其他系统粘贴项目根目录绝对路径，点击「检测项目」。无需 Codex 账号。
 2. **选检查内容**。对照下表选择模板。第一次使用建议先只测试，确认通过后再考虑交付。预览中包含将在 GitHub 上执行的命令。
@@ -65,10 +109,10 @@ node review/ui.mjs
 
 **交付包在哪里？** 勾选「测试通过后打包交付」后，推送和手动运行成功时可在该次运行底部的 **Artifacts → build** 下载 dist/，保留 7 天。PR 中会试构建，不上传产物。请检查 dist/ 不含隐私或密钥。工作流不会自动部署生产环境、发布 Release 或调用模型。要强制阻止未通过的 PR 合并，请在 GitHub 仓库规则中将 verify 设为必需检查。
 
-## 本地 AI 评审
+## Git 版本评审
 
 1. 安装 Git 与 Codex CLI，确认命令行能运行 `git --version` 和 `codex login status`。
-2. 点击「新建评审」，选择可信 Git 项目。默认「最近一次提交」需要至少两次提交。小型项目可选「全部已提交文件」，仅支持纯文本且补丁最多 80,000 字节。同一页面完成评审后可选「上次评审之后」，也可自定义目标分支与待审分支。
+2. 点击「AI Review → 对比 Git 提交」，选择可信 Git 项目。默认「最近一次提交」需要至少两次提交。小型项目可选「全部已提交文件」，仅支持纯文本且补丁最多 80,000 字节。同一页面完成评审后可选「上次评审之后」，也可自定义目标分支与待审分支。
 3. 确认有权将补丁发送给模型，再开始评审。全量模式会发送已提交文件的完整内容。请先排除敏感信息。所有模式均忽略未提交的改动。每次真实评审启动三个会话，可能产生费用。
 
 命令行也可直接使用。在 **AICR 仓库目录**中执行以下命令，最后一条只评审该仓库自身的提交。评审其他仓库时推荐使用图形界面。

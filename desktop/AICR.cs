@@ -7,9 +7,9 @@ using System.Net;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("AICR")]
-[assembly: AssemblyProduct("AICR 代码评审工作台")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyTitle("BoardLens-AICR")]
+[assembly: AssemblyProduct("BoardLens-AICR 代码评审工作台")]
+[assembly: AssemblyVersion("1.4.0.0")]
 
 static class AICR {
     static string url;
@@ -53,7 +53,7 @@ static class AICR {
                 menu.Items.Add("Node.js 许可证", null, (s,e) => Process.Start(Path.Combine(dir,"node-LICENSE.txt")));
                 menu.Items.Add("退出 AICR", null, (s,e) => Application.Exit());
                 tray.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
-                tray.Text = "AICR 代码评审工作台";
+                tray.Text = "BoardLens-AICR 代码评审工作台";
                 tray.ContextMenuStrip = menu;
                 tray.DoubleClick += (s,e) => Open();
                 tray.Visible = true;
