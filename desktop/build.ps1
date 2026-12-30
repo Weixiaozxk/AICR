@@ -1,3 +1,5 @@
+param([switch]$SideBySide)
+$output = if ($SideBySide) { 'dist\BoardLens-1.5.1.exe' } else { 'dist\AICR.exe' }
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 $build = New-Item -ItemType Directory -Force .build
@@ -9,6 +11,7 @@ $license = "$build/node-$version-LICENSE.txt"
 if (!(Test-Path $license)) {
     Invoke-WebRequest "https://raw.githubusercontent.com/nodejs/node/$version/LICENSE" -OutFile $license
 }
+Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 Add-Type -AssemblyName System.Drawing
 $bundle = "$build\bundle.zip"
@@ -21,7 +24,7 @@ try {
     Add-BundleFile $node 'node.exe'
     Add-BundleFile $license 'node-LICENSE.txt'
     Add-BundleFile LICENSE 'LICENSE.txt'
-    foreach ($file in 'ui.mjs','review.mjs','index.html','pipeline.mjs','pipeline.js','local-ci.mjs','environment.mjs','folder.mjs','delivery.mjs','workspace.js') { Add-BundleFile "review/$file" "review/$file" }
+    foreach ($file in 'ui.mjs','review.mjs','index.html','product.css','pipeline.mjs','pipeline.js','local-ci.mjs','environment.mjs','folder.mjs','delivery.mjs','workspace.js') { Add-BundleFile "review/$file" "review/$file" }
     Get-ChildItem review/rules/*.json | ForEach-Object { Add-BundleFile $_.FullName "review/rules/$($_.Name)" }
 } finally { $zip.Dispose(); $stream.Dispose() }
 
@@ -41,6 +44,6 @@ $icon.Dispose()
 $g.Dispose()
 $bitmap.Dispose()
 $pen.Dispose()
-& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ /out:dist\AICR.exe "/win32icon:$build\app.ico" "/resource:$bundle,bundle" /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll desktop\AICR.cs
+& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ "/out:$output" "/win32icon:$build\app.ico" "/resource:$bundle,bundle" /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll desktop\AICR.cs
 if ($LASTEXITCODE) { throw 'Compilation failed' }
-Get-Item dist\AICR.exe
+Get-Item $output

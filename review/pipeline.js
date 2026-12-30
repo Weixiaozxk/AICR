@@ -100,7 +100,7 @@ function ciTabs(){
   return '<div class="tabs" style="margin-bottom:22px;padding:0;border-bottom:1px solid var(--border)">'+
     ['本地一键 CI','GitHub Actions'].map((x,i)=>'<button class="'+((ciMode==='local')===(i===0)?'active':'')+'" onclick="switchCI('+i+')">'+x+'</button>').join('')+'</div>'
 }
-function switchCI(i){ciMode=i?'cloud':'local';pipelinePage()}
+function switchCI(i){ciMode=i?'cloud':'local';taskStatus();pipelinePage()}
 function pipelinePage(){
   if(ciMode==='cloud')return cloudPage()
   const locked=starting||!!(task&&!task.done)
@@ -192,8 +192,9 @@ function renderSteps(){
 async function pollTask(token){
   try{
     task=await local('/status',{token})
-    if(!task.done){renderSteps();setTimeout(()=>pollTask(token),1000);return}
+    if(!task.done){renderSteps();taskStatus();setTimeout(()=>pollTask(token),1000);return}
     if(task.report)records.unshift({...task.report,name:planInfo.name,base:'本地 CI',head:'工作目录',time:new Date().toLocaleString(),range:['snapshot',planInfo.id],localId:token})
   }catch(e){localError=e.message;task=null}
-  if(tab===4)pipelinePage()
+  if(tab===4&&ciMode==='local'){taskStatus();pipelinePage()}
+  else showTask(task?.download?'本地 CI 已通过，产物可下载。':'本地 CI 已停止，请查看日志。','查看结果',switchCIFromHelp)
 }

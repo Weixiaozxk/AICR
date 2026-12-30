@@ -1,19 +1,47 @@
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {delimiter,isAbsolute,join} from 'node:path'
-import {accessSync,constants,statSync} from 'node:fs'
+import {accessSync,constants,readdirSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 
 const exec=promisify(execFile)
-function locate(name){
-  for(const dir of (process.env.PATH||'').split(delimiter)){
+function* directories(name,env,windows){
+  yield* (env.PATH||'').split(windows?';':delimiter)
+  if(!windows)return
+  if(name==='git'&&env.USERPROFILE){
+    yield join(env.USERPROFILE,'.cache','codex-runtimes','codex-primary-runtime','dependencies','native','git','cmd')
+  }
+  if(name==='codex'&&env.LOCALAPPDATA){
+    const bin=join(env.LOCALAPPDATA,'OpenAI','Codex','bin')
+    if(!isAbsolute(bin))return
+    yield bin
+    try{
+      const versions=[]
+      for(const entry of readdirSync(bin)){
+        if(!/^[a-f0-9]{16,64}$/i.test(entry))continue
+        const dir=join(bin,entry)
+        try{versions.push({dir,time:statSync(join(dir,'codex.exe')).mtimeMs})}catch{}
+      }
+      for(const version of versions.sort((a,b)=>b.time-a.time))yield version.dir
+    }catch{}
+  }
+}
+
+export function locate(name,env=process.env,windows=process.platform==='win32'){
+  for(const dir of directories(name,env,windows)){
     if(!isAbsolute(dir))continue
-    const file=join(dir,process.platform==='win32'?name+'.exe':name)
+    const file=join(dir,windows?name+'.exe':name)
     try{
       accessSync(file,constants.X_OK)
       if(statSync(file).isFile())return file
     }catch{}
   }
+}
+
+export function executable(name){
+  const file=locate(name)
+  if(!file)throw Error(name==='codex'?'找不到 Codex CLI，请检查安装和登录状态':'找不到 Git，请检查安装路径')
+  return file
 }
 
 async function probe(file,args){

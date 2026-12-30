@@ -1,3 +1,4 @@
+import {executable} from './environment.mjs'
 import {execFileSync, spawn} from 'node:child_process'
 import {mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync, readdirSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -83,7 +84,7 @@ async function agent(role,rules,diff,context=''){
       JSON.stringify(rules.filter(r=>r.role===role)),diff
     ].join('\n')
     await new Promise((resolve,reject)=>{
-      const child=spawn('codex',['exec','--ephemeral','--skip-git-repo-check','--ignore-user-config',
+      const child=spawn(executable('codex'),['exec','--ephemeral','--skip-git-repo-check','--ignore-user-config',
         '--sandbox','read-only','--output-schema','schema.json','-o','out.json','-'],
         {cwd:dir,stdio:['pipe','ignore','ignore'],timeout:300000,windowsHide:true})
       child.on('error',err=>reject(err.code==='ENOENT'?Error('找不到 Codex CLI，请安装并登录后重启工作台'):err))
@@ -117,7 +118,7 @@ export async function reviewBatches(batches,progress=()=>{},context=''){
 }
 
 function save(name,data){writeFileSync('.aicr/'+name,typeof data==='string'?data:JSON.stringify(data,null,2))}
-function git(...args){return execFileSync('git',args,{cwd:process.env.AICR_REPO||process.cwd(),encoding:'utf8',maxBuffer:8*1024*1024})}
+function git(...args){return execFileSync(executable('git'),args,{cwd:process.env.AICR_REPO||process.cwd(),encoding:'utf8',maxBuffer:8*1024*1024})}
 async function main(){
   if(process.argv[2]==='--check') return console.log('规则校验通过',loadRules().length)
   mkdirSync('.aicr',{recursive:true})
@@ -129,7 +130,7 @@ async function main(){
   if(!base) throw Error('请指定 base SHA 和可选 head SHA')
   const demo=base==='--demo'
   const commit=ref=>git('rev-parse','--verify','--end-of-options',ref+'^{commit}').trim()
-  const emptyTree=()=>execFileSync('git',['hash-object','-t','tree','--stdin'],{cwd:process.env.AICR_REPO||process.cwd(),encoding:'utf8',input:''}).trim()
+  const emptyTree=()=>execFileSync(executable('git'),['hash-object','-t','tree','--stdin'],{cwd:process.env.AICR_REPO||process.cwd(),encoding:'utf8',input:''}).trim()
   const range=demo?[]:[base==='--snapshot'?emptyTree():commit(base),commit(head)]
   const diff=demo?'diff --git a/cart.js b/cart.js\n--- a/cart.js\n+++ b/cart.js\n@@ -1 +1 @@\n-return total\n+return total || 99\n':
     git('-c','core.quotePath=false','diff','--no-ext-diff','--no-textconv','--no-renames','--src-prefix=a/','--dst-prefix=b/',...range,'--')

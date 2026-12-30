@@ -9,7 +9,7 @@ import {loadRules,summarize,reviewBatches} from './review.mjs'
 import {folderPlan,focus} from './folder.mjs'
 import {deliver} from './delivery.mjs'
 import {configure} from './pipeline.mjs'
-import {environment} from './environment.mjs'
+import {environment,executable} from './environment.mjs'
 import {plan,execute} from './local-ci.mjs'
 import {randomUUID} from 'node:crypto'
 
@@ -42,7 +42,7 @@ async function review({repo,base,head,scope}){
   try{cwd=realpathSync(repo)}catch{throw Error('找不到仓库目录，请检查路径和读取权限。')}
   const dir=mkdtempSync(join(tmpdir(),'review-ui-'))
   try{
-    const git=async (...args)=>(await run('git',args,{cwd,timeout:10000,windowsHide:true})).stdout.trim()
+    const git=async (...args)=>(await run(executable('git'),args,{cwd,timeout:10000,windowsHide:true})).stdout.trim()
     const ref=x=>git('rev-parse','--verify','--end-of-options',x+'^{commit}')
     const end=await ref(head).catch(()=>{throw Error('未找到待审提交，请确认已安装 Git，并已在仓库中提交代码。')})
     const start=scope==='all'?'--snapshot':await ref(base).then(x=>git('merge-base',x,end)).catch(()=>{
@@ -59,10 +59,11 @@ async function review({repo,base,head,scope}){
 }
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store')
-  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+  res.setHeader('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   if('http://'+req.headers.host!==origin){res.writeHead(403).end();return}
   const send=(code,data)=>res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'}).end(JSON.stringify(data))
   try{
+    if(req.url==='/product.css'&&req.method==='GET')return res.writeHead(200,{'Content-Type':'text/css; charset=utf-8'}).end(readFileSync(new URL('product.css',import.meta.url)))
     if(req.url==='/'&&req.method==='GET') return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'}).end(readFileSync(new URL('index.html',import.meta.url)))
     if(req.url==='/pipeline.js'&&req.method==='GET')return res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'}).end(readFileSync(new URL('pipeline.js',import.meta.url)))
     if(req.url==='/init')return send(200,{rules:loadRules(),demo:demo(),cwd:desktop?'':process.cwd(),picker:process.platform==='win32'})

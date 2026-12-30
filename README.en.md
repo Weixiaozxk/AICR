@@ -6,7 +6,7 @@ Review source folders or committed Git changes with three independent Codex sess
 
 [Windows x64 releases](https://github.com/Weixiaozxk/BoardLens-AICR/releases/latest) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
-![Offline demo of the Chinese dashboard showing a score, three reviewers and findings](docs/dashboard.png)
+![BoardLens home with folder review and Git comparison](docs/dashboard.png)
 
 ## Quick start
 
@@ -20,11 +20,11 @@ cd BoardLens-AICR
 node review/ui.mjs
 ```
 
-Open the [local dashboard](http://127.0.0.1:4317). Screenshots use sample login status, paths and files. The dashboard starts with an offline example. The interface and model feedback are in Chinese. Export JSON before refreshing the page to keep your results.
+Open the [local dashboard](http://127.0.0.1:4317). Screenshots use sample login status, paths and files. The home screen opens code review. Select 查看示例报告 to explore an offline example without adding it to your review history. The interface and model feedback are in Chinese. Export JSON before refreshing the page to keep your results.
 
 ## First launch · Environment
 
-At startup AICR checks Codex CLI and Git versions on PATH, queries Codex login status and shows the current Node.js version. **It never installs, updates, signs in or calls a model automatically.** AICR does not store login credentials. The demo and GitHub Actions wizard work without Codex.
+At startup AICR checks Codex CLI and Git versions, queries Codex login status and shows the current Node.js version. Windows checks PATH first, then looks for the CLI in the Codex desktop app directory and Git in its local runtime. **It never installs, updates, signs in or calls a model automatically.** AICR does not store login credentials. The demo and GitHub Actions wizard work without Codex.
 
 Open **环境设置 → 查看官方安装说明** and confirm to visit the [official instructions](https://developers.openai.com/codex/cli/). Installation is your choice. Run `codex login` yourself if needed, then click **重新检测** (Recheck). Quit from the tray and restart after installation or PATH changes. For unconfirmed status, check `codex login status` in a terminal.
 
@@ -34,10 +34,10 @@ Sign in to Codex CLI. **No Git, SDK, compiler or test framework is required.** F
 
 ![Folder review with Linux and MCU sources detected](docs/folder.png)
 
-1. Open **AI Review**. On Windows use **选择文件夹** (Choose folder). Elsewhere paste the absolute path and click **扫描文件** (Scan). Scanning reads local files without running project scripts.
+1. Open **代码评审** (Code review). On Windows use **选择文件夹** (Choose folder). Elsewhere paste the absolute path and click **扫描文件** (Scan). Scanning reads local files without running project scripts.
 2. Check the suggested profile or choose one manually. The same three roles cover correctness, security and tests. Specialist instructions run in those sessions without additional roles.
-3. Filter and select files. Filtering only changes visibility. Select all and Clear affect visible rows. Click **重新计算范围** (Recalculate) after edits. Check the file list and estimated usage before consenting. Three sessions run per batch and may incur charges.
-4. Open findings for paths, line numbers and fixes. Export JSON from the overview. To compare Git revisions instead, choose **对比 Git 提交** in the upper right.
+3. Filter and select files. Filtering only changes visibility. Select all and Clear affect visible rows. The scope and session count update automatically after selection changes. Check the file list and estimated usage before consenting. Three sessions run per batch and may incur charges.
+4. Search by file or issue and filter by severity or category. Expand a finding to copy the issue and fix, or export the report as JSON. For Git revisions choose **Git 提交对比** (Compare commits).
 
 | Profile | Focus |
 | --- | --- |
@@ -52,7 +52,7 @@ Scan at most 5,000 candidate files and 50 MB. Long sources are split by line wit
 
 ## CD delivery · Choose the destination
 
-Open **CD 交付** and select the latest successful local CI artifact or an existing file. Manually selected files have not passed AICR verification. To keep just the report, export JSON from the overview. **Completing a review never uploads files automatically.**
+Open **产物交付 CD** and select the latest successful local CI artifact or an existing file. Manually selected files have not passed AICR verification. To keep just the report, export JSON from the overview. **Completing a review never uploads files automatically.**
 
 ![Example CD destination selection](docs/delivery.png)
 
@@ -72,8 +72,8 @@ Check your work before committing it. The runner reads the current folder, **inc
 
 ![Local CI preview with four steps and consent before execution](docs/local-ci.png)
 
-1. Install and sign in to Codex CLI. Verify with `codex login status`. Windows desktop users need codex.exe on PATH. Prepare your tools and tests as listed below.
-2. Open **CI/CD → 本地一键 CI** (Local CI). On Windows click **选择文件夹** (Choose folder). Elsewhere paste the absolute project root and click **检测项目** (Detect). Detection does not execute project scripts.
+1. Install and sign in to Codex CLI. Verify with `codex login status`. On Windows, check detection in 环境设置. Prepare your tools and tests as listed below.
+2. Open **构建与测试 CI → 本地一键 CI** (Local CI). On Windows click **选择文件夹** (Choose folder). Elsewhere paste the absolute project root and click **检测项目** (Detect). Detection does not execute project scripts.
 3. Expand **查看文件范围** (File scope). Review the source list sent to the model, the temporary copy manifest, commands and session count. Confirm you trust the project and may send those files. Click **一键运行 CI** (Run CI). Detect again if files change.
 4. Expand each stage to see its log. Failure stops subsequent stages. Failed tests prevent model calls. Failed AI reviews prevent packaging. Open **评审报告** (Review report) for findings and rerun after fixing them.
 5. Download the artifact before refreshing, closing or starting another run. No automatic push, artifact upload or deployment occurs.
@@ -94,7 +94,7 @@ Limit of 5,000 files and 100 MB. Only listed UTF-8 source files go to the model.
 
 ![GitHub Actions setup wizard](docs/pipeline.png)
 
-1. **Select your project.** Install Git, host your repository on GitHub and enable Actions. Choose **CI/CD → GitHub Actions** in the sidebar. Use **选择文件夹** (Choose folder) on Windows or paste the absolute path to your Git root. Click **检测项目** (Detect project). No Codex login is needed.
+1. **Select your project.** Install Git, host your repository on GitHub and enable Actions. Choose **构建与测试 CI → GitHub Actions** in the sidebar. Use **选择文件夹** (Choose folder) on Windows or paste the absolute path to your Git root. Click **检测项目** (Detect project). No Codex login is needed.
 2. **Pick a template.** See the table below. Start with tests only and review the commands before enabling artifact delivery.
 3. **Write the workflow.** Click **写入项目** (Write to project) to create `.github/workflows/aicr-checks.yml` locally. If it already exists, use **复制配置** (Copy configuration) to compare and merge manually. Other workflows continue to run independently.
 4. **Commit and push.** In GitHub Desktop select the new file, enter a summary such as Add CI checks, click Commit and then Push origin. Use a branch and PR for protected branches. Future pushes and PRs trigger checks even when AICR is closed.
@@ -112,7 +112,7 @@ Limit of 5,000 files and 100 MB. Only listed UTF-8 source files go to the model.
 ## Git revision review
 
 1. Install Git and the Codex CLI. Verify that `git --version` and `codex login status` work.
-2. Choose **AI Review → 对比 Git 提交** (Compare Git revisions). Choose a trusted Git checkout. The default compares the two most recent commits. You can also select all committed files for small text projects (patch limit 80,000 bytes) or enter custom Git refs. After a review, select 上次评审之后 to compare against the last reviewed commit for that path in this page session.
+2. Choose **代码评审 → Git 提交对比** (Compare Git revisions). Choose a trusted Git checkout. The default compares the two most recent commits. You can also select all committed files for small text projects (patch limit 80,000 bytes) or enter custom Git refs. After a review, select 上次评审之后 to compare against the last reviewed commit for that path in this page session.
 3. Confirm you have permission to send the patch to the model, then choose **开始评审** (Start review). Full review sends the complete committed content. Exclude sensitive files first. All modes ignore uncommitted changes. Each live review starts three sessions and may incur charges.
 
 For the CLI, run these commands inside the **AICR checkout**. The final command reviews that checkout itself. Use the UI to select a different repository.

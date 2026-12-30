@@ -9,7 +9,7 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("BoardLens-AICR")]
 [assembly: AssemblyProduct("BoardLens-AICR 代码评审工作台")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.1.0")]
 
 static class AICR {
     static string url;
@@ -43,7 +43,11 @@ static class AICR {
             url = ready.Result;
             using (var client = new WebClient { Proxy = null }) {
                 if (!client.DownloadString(url+"/init").Contains("\"demo\":true") ||
-                    !client.DownloadString(url).Contains("AICR")) throw new Exception("工作台资源加载失败。");
+                    !client.DownloadString(url).Contains("AICR") ||
+                    !client.DownloadString(url + "/product.css").Contains(".reviewLayout") ||
+                    !client.DownloadString(url + "/workspace.js").Contains("folderPage") ||
+                    !client.DownloadString(url + "/pipeline.js").Contains("pipelinePage"))
+                    throw new Exception("工作台资源加载失败。");
             }
             if (test) return 0;
             Application.EnableVisualStyles();

@@ -1,3 +1,4 @@
+import {executable} from './environment.mjs'
 import {isAbsolute,join} from 'node:path'
 import {lstatSync,realpathSync,mkdirSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
@@ -65,7 +66,7 @@ export function inspect(repo){
   if(typeof repo!=='string'||!isAbsolute(repo)||repo.startsWith('\\\\'))throw Error('请选择本机项目的绝对路径')
   let root
   try{root=realpathSync(repo)}catch{throw Error('未找到项目目录')}
-  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8',windowsHide:true,timeout:6000,stdio:['ignore','pipe','ignore']}).trim()
+  const git=(...args)=>execFileSync(executable('git'),args,{cwd:root,encoding:'utf8',windowsHide:true,timeout:6000,stdio:['ignore','pipe','ignore']}).trim()
   try{
     if(git('rev-parse','--show-prefix') || git('rev-parse','--is-inside-work-tree')!=='true')throw Error()
   }catch{throw Error('请选择 Git 仓库根目录，并确认已安装 Git')}

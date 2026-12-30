@@ -5,16 +5,21 @@
 @media(max-width:960px){aside{position:static;width:auto;padding:10px;flex-direction:row;align-items:center;overflow:auto}aside strong{margin:0 12px;font-size:18px}aside small,header{display:none}aside button{width:auto;flex:none;margin:0;padding:9px;gap:6px}aside footer{border:0;padding:0;flex:none;margin:0}main{margin:0}.hero{flex-wrap:wrap}.cards{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}}
 @media(max-width:640px){.cards{grid-template-columns:1fr}.detail{margin:0 16px 18px}summary{padding:14px;gap:8px}summary .row small{display:none}.tabs{gap:16px}.hero>.row{width:100%}.hero button{flex:1}.toolbar{padding:14px}#page{padding:18px 12px}}
 [hidden]{display:none!important}.ciPathRow button,#pick{flex:none}.ciPathRow input{margin:0}.ciCards h2{margin-bottom:8px}.ciOptions{flex-wrap:wrap}.ciOptions input{width:auto;accent-color:var(--blue)}.external{color:var(--blue);font-weight:600;text-decoration:none}.external:hover{text-decoration:underline}.how{padding-left:22px;line-height:2;color:#465875}#preview{background:#13213a;color:#e3edff;max-height:230px;padding:15px;overflow:auto;border-radius:9px;font:13px/1.65 Consolas,monospace}#ciLink,#ciResult{margin:12px 0}#scope{width:100%}button:disabled{cursor:not-allowed}#settings{border-top:1px solid var(--border)}@media(max-width:670px){.ciPathRow{flex-wrap:wrap}.ciPathRow input{flex-basis:100%}.ciOptions{gap:0}.ciOptions label{margin-bottom:0}}
-.ciLog{margin:0 20px 16px;padding:14px;border-radius:9px;background:#14213c;color:#edf3ff;max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:13px/1.65 Consolas,monospace}aside{overflow:auto}#selectAll,#selectNone{white-space:nowrap;flex:none}#searchFile{min-width:0;margin:0}#fileList label:hover{background:#edf3ff}#fileList label{padding:4px 8px}#fileList input{margin:0 8px 0 0}#sourceMsg{color:#315feb}</style>
-<aside><strong><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>BoardLens</strong><small>工作空间</small><nav id="nav" style="display:contents"></nav><footer><button onclick="help.showModal()" id="guide">使用帮助</button></footer></aside>
-<main><header><div class="row">工作空间　/　<b id="crumb">评审概览</b></div><div class="row"><button id="envBadge" onclick="draw(5)" disabled>正在检测 Codex…</button></div></header><div id="page">正在读取评审数据…</div></main>
-<dialog id="create"><form id="form"><div class="between"><h2>Git 评审</h2><button class="icon" type="button" onclick="create.close()">✕</button></div>
+.ciLog{margin:0 20px 16px;padding:14px;border-radius:9px;background:#14213c;color:#edf3ff;max-height:200px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:13px/1.65 Consolas,monospace}aside{overflow:auto}#selectAll,#selectNone{white-space:nowrap;flex:none}#searchFile{min-width:0;margin:0}#fileList label:hover{background:#edf3ff}#fileList label{padding:4px 8px}#fileList input{margin:0 8px 0 0}#sourceMsg{color:#315feb}</style><link rel="stylesheet" href="/product.css">
+<div id="shade" onclick="toggleMenu(false)"></div><aside id="sidebar"><strong><svg class="logo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></svg>BoardLens</strong><nav id="nav" aria-label="主要功能"></nav><footer><button onclick="toggleMenu(false);help.showModal()" id="guide">使用帮助</button><small>BoardLens　v1.5.1</small></footer></aside>
+<main><header><div class="row"><button id="menuButton" aria-label="打开导航" aria-expanded="false" aria-controls="sidebar" onclick="toggleMenu(true)"></button><span class="crumbRoot">工作空间　/</span><b id="crumb">代码评审</b></div><div class="row"><button id="envBadge" onclick="draw(5)" disabled>正在检测 Codex…</button></div></header><div id="jobStrip" role="status"></div><div id="page">正在读取评审数据…</div></main>
+<dialog id="create"><form id="form"><div class="between"><h2>Git 评审</h2><button aria-label="关闭" class="icon" type="button" onclick="create.close()">✕</button></div>
 <label for="repo">本地 Git 仓库路径</label><div class="row"><input required name="repo" id="repo" placeholder="粘贴项目路径"><button id="pick" type="button" hidden onclick="chooseFolder(repo,this,error)">选择文件夹</button></div>
 <label>检查范围<select name="scope" id="scope" onchange="refs.hidden=this.value!=='custom';snapshot.hidden=this.value!=='all'"><option value="latest">最近一次提交（推荐）</option><option value="all">全部已提交文件（小型纯文本项目）</option><option value="previous" id="previous" disabled>上次评审之后（本页尚无记录）</option><option value="custom">自定义分支或提交</option></select></label>
 <p id="snapshot" hidden class="P2">将发送整个提交中的文件内容，含密钥或敏感数据时请勿使用。仅支持不超过 80 KB 的纯文本补丁。</p>
 <div class="row" id="refs" hidden><label>目标分支 / 提交<input name="base" value="origin/main"></label><label>待审分支 / 提交<input name="head" value="HEAD"></label></div>
 <p>仅检查已提交的改动。启动后，三个 Codex 会话会将补丁发送给模型。请确认已获授权，并已登录 Codex CLI。</p><div class="error" id="error" role="alert"></div><div class="between"><button type="button" onclick="create.close()">关闭</button><button class="primary" id="go">开始评审</button></div></form></dialog>
-<dialog id="help"><div class="between"><h2>使用帮助</h2><button class="icon" onclick="help.close()">✕</button></div><p class="pad">首次打开显示离线示例。点击侧边栏 AI Review 可直接审查文件夹。Git 评审默认比较最近两次提交，通常需要几分钟。<br><br>在风险清单展开问题查看修复建议。评审记录仅保留在当前页面，刷新前请导出报告。使用侧栏 CI/CD 生成 GitHub Actions 配置。在对应托管平台查看实际审批状态。</p></dialog>
+<dialog id="help"><div class="between"><h2>使用帮助</h2><button aria-label="关闭" class="icon" onclick="help.close()">✕</button></div><div class="helpRows">
+<button onclick="help.close();draw(6)"><div><b>只想检查代码</b><p>选文件夹即可扫描；有 Git 时也可以对比提交。</p></div>›</button>
+<button onclick="help.close();switchCIFromHelp()"><div><b>需要运行测试或打包</b><p>本地 CI 会执行项目脚本；GitHub Actions 用于云端自动检查。</p></div>›</button>
+<button onclick="help.close();draw(7)"><div><b>已经有安装包或固件</b><p>选择本地目录、GitHub、服务器或挂载式固件盘。</p></div>›</button>
+<button onclick="help.close();draw(5)"><div><b>Codex 无法使用</b><p>查看安装和登录状态，按说明排查。</p></div>›</button></div>
+<p>评审记录仅保留在当前页面。需要留存时请导出 JSON。</p></dialog>
 <dialog id="official"><h2>打开 OpenAI 官方安装说明？</h2><p style="margin:18px 0">将打开 developers.openai.com 的 Codex CLI 文档。AICR 不会下载程序或执行安装命令。你可以自行决定是否安装。</p><div class="between"><button autofocus onclick="official.close()">取消</button><a class="external" target="_blank" rel="noopener noreferrer" href="https://developers.openai.com/codex/cli/" onclick="official.close()">确认前往 ↗</a></div></dialog>
 <script src="/pipeline.js"></script><script src="/workspace.js"></script><script>
 const paths={grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',history:'M3 12a9 9 0 1 1 3 7M3 4v8h6m3-5v5l4 2',book:'M12 6Q7 3 2 5v15q5-2 10 1 5-3 10-1V5q-5-2-10 1v15',branch:'M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6m0 0q12 0 12-6m0-6a3 3 0 1 0 0 6 3 3 0 1 0 0-6',plus:'M12 4v16M4 12h16',download:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',code:'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',shield:'M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM8 12l3 3 5-6',test:'M8 3h8m-6 0v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M7 15h10',next:'M9 6l6 6-6 6',check:'M5 12l5 5L20 7',cross:'M6 6l12 12M18 6L6 18',clock:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m0 4v5l3 2',help:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18m-3 7a3 3 0 1 1 4 2.8L12 14m0 3h.1'}
@@ -32,7 +37,7 @@ async function checkEnvironment(){
   catch{envInfo=null}
   checking=false
   const c=envInfo?.codex
-  envBadge.textContent=c?.login==='ready'?'Codex 已登录':c?.login==='signedOut'?'Codex 未登录':c?.state==='missing'?'未找到 Codex CLI':'Codex 状态未确认'
+  envBadge.dataset.state=c?.login==='ready'?'ok':'attention';reviewHint();envBadge.textContent=c?.login==='ready'?'Codex 已登录':c?.login==='signedOut'?'Codex 未登录':c?.state==='missing'?'未找到 Codex CLI':'Codex 状态未确认'
   if(tab===5)environmentPage()
 }
 function environmentPage(){
@@ -44,45 +49,132 @@ function environmentPage(){
   page.innerHTML=`<div class="hero"><div><h1>环境设置</h1><p>只检查本机状态，不自动安装、更新或登录。</p></div>
     <button class="primary" onclick="checkEnvironment()" ${checking?'disabled':''}>重新检测</button></div>
     <section class="box" style="margin:22px 0">
-    ${row('Codex CLI','本地 CI 的 AI 评审与 Git 评审需要此工具。',version(c),c?.version?'good':'P2')}
+    ${row('Codex CLI','文件夹评审、Git 评审和本地 CI 需要此工具。',version(c),c?.version?'good':'P2')}
     ${row('Codex 登录状态','只查询登录状态，不发送代码或测试模型。',c?.login==='ready'?'已登录':c?.login==='signedOut'?'未登录':c?.state==='missing'?'未检测':'未能确认',c?.login==='ready'?'good':'P2')}
     ${row('Git','比较提交和配置 GitHub Actions 时使用。',version(g),g?.version?'good':'gray')}
     ${row('Node.js','当前工作台使用的运行时。',envInfo?'v'+envInfo.node:'未能确认','blue')}</section>
     <section class="box pad"><h2>如何准备 Codex？</h2>
-    <ol class="how"><li>如果找不到 Codex CLI，请先确认它是否已安装并加入 PATH。Windows 需要能运行 codex.exe。</li>
+    <ol class="how"><li>Windows 会先查找 PATH，再检查 Codex 桌面应用目录。若仍未找到，请确认已安装 codex.exe。</li>
     <li>如需登录，请自行在终端运行 <code>codex login</code>，按官方提示完成授权。</li>
     <li>完成后点击「重新检测」。如果刚安装或更改了 PATH，请先从系统托盘退出 AICR，再重新启动。</li></ol>
     <button onclick="official.showModal()">查看官方安装说明 ↗</button>
     <p style="margin-top:14px">可以暂时跳过，继续浏览演示和配置 GitHub Actions。登录状态不代表可用额度或网络连通性。</p></section>`
 }
-const labels=['评审概览','评审记录','规则库','验收流程','CI/CD','环境设置','AI Review','CD 交付'],roles={correctness:'功能正确性',security:'安全性',testing:'测试覆盖'}
+const labels=['评审报告','评审记录','评审规则','验收说明','构建与测试','环境设置','代码评审','产物交付']
+const roles={correctness:'功能正确性',security:'安全性',testing:'测试覆盖'}
 const badge=(text,c='blue')=>'<span class="badge '+c+'">'+esc(text)+'</span>'
-let data,r,records=[],tab=0,level='全部',role='',running=false
+let data,r,records=[],tab=6,level='全部',role='',running=false
+Object.assign(paths,{
+  folder:'M2 6a2 2 0 0 1 2-2h5l3 3h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2zM2 10h20',
+  file:'M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5',
+  package:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5',
+  menu:'M3 6h18M3 12h18M3 18h18'
+})
 guide.innerHTML=icon('help')+'使用帮助'
-function draw(n=tab){
-tab=n;crumb.innerText=labels[n]
-nav.innerHTML=[0,6,1,2,4,7,3,5].map(i=>'<button class="'+(n===i?'active':'')+'" onclick="draw('+i+')">'+icon(['grid','history','book','branch','code','settings','book','download'][i])+labels[i]+'</button>').join('')
-if(n===6)return folderPage()
-if(n===7)return deliveryPage()
-if(n===5)return environmentPage()
-if(n===4)return pipelinePage()
-const intro='<div class="hero"><div><h1>'+labels[n]+'</h1><div class="line muted">'+(n===1?'仅保留本页会话中的报告':n===2?'当前生效的规则 · review/rules':badge(r.demo?'演示数据':'本地评审',r.demo?'blue':'good')+'<b>'+esc(r.name)+'</b>'+icon('branch')+'<span class="ref">'+esc(r.head)+' → '+esc(r.base)+'</span>')+'</div></div><div class="row">'+(n===0?'<button onclick="downloadReport()">'+icon('download')+'导出报告</button>':'')+'<button class="primary" onclick="draw(6)">'+icon('plus')+(running?'评审中…':'AI Review')+'</button></div></div>'
-page.innerHTML=(running?'<div id="busy">三个 Agent 正在评审，当前显示的是上一份报告…</div>':'')+intro+'<br>'
-if(n===1)return page.innerHTML+='<div class="box">'+records.map((x,i)=>'<div class="item between"><div><b>'+esc(x.name)+'</b>　'+badge(x.demo?'演示数据':x.score+' 分',x.demo?'blue':x.pass?'good':'P1')+'<p>'+esc(x.time||'离线示例')+' · '+esc(x.head)+' → '+esc(x.base)+'</p></div><button onclick="openReport('+i+')">查看</button></div>').join('')+'</div>'
-if(n===2)return page.innerHTML+='<section class="box pad"><h2>评分标准</h2><p>满分 100 分，P0 / P1 / P2 / P3 分别扣 100 / 30 / 10 / 3 分。同规则同文件同一行合并计分。存在 P0、P1 或低于 80 分即拦截。</p></section><br><div class="box">'+data.rules.map(x=>'<div class="item">'+badge(x.level,x.level)+'　<b>'+esc(x.id)+'　'+roles[x.role]+'</b><p>'+esc(x.check)+'</p></div>').join('')+'</div>'
-if(n===3)return page.innerHTML+='<section class="box pad"><h2>验收流程</h2>'+steps()+'<br><p>未连接 GitLab。这里只显示本地评审结论，实际验收需要 GitLab 流水线通过和所有涉及模块负责人批准。请在项目中配置 CODEOWNERS 和受保护环境。</p></section>'
-
-page.lastElementChild.remove()
-page.innerHTML+='<div class="cards"><section class="box"><h2>代码评分</h2><div class="row score"><div class="gauge"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#edf0f6" stroke-width="8"/><circle cx="50" cy="50" r="43" fill="none" stroke="'+(r.pass?'#15af89':'#ff8b42')+'" stroke-width="8" pathLength="100" stroke-dasharray="'+r.score+' 100" stroke-linecap="round"/></svg><b>'+r.score+'</b><small>/ 100</small></div><div>'+badge(r.pass?'评审通过':'未通过',r.pass?'good':'P1')+'<p>通过线 80 分</p><p>共 '+r.findings.length+' 项风险</p></div></div></section><section class="box"><div class="between"><h2>Agent 评审</h2><small style="margin-bottom:17px">3 / 3 已完成</small></div>'+Object.keys(roles).map((k,i)=>{const count=r.findings.filter(x=>x.role===k).length;return '<div class="agent"><i class="'+['blue','good','violet'][i]+'">'+icon(['code','shield','test'][i])+'</i>'+roles[k]+badge(count?count+' 项风险':'通过',count?'gray':'good')+'</div>'}).join('')+'</section><section class="box"><h2>验收进度</h2>'+steps()+'</section></div><section class="box"><div class="between toolbar"><h2>风险清单　<span class="count">'+r.findings.length+'</span></h2><select aria-label="评审角色" id="filter"><option value="">全部 Agent</option>'+Object.keys(roles).map(k=>'<option value="'+k+'">'+roles[k]+'</option>').join('')+'</select></div><div class="tabs" id="tabs"></div><div id="issues"></div></section>'
-filter.value=role;filter.onchange=()=>{role=filter.value;list('全部')};list(level)
+menuButton.innerHTML=icon('menu')
+function toggleMenu(show){
+  document.body.classList.toggle('menuOpen',show)
+  menuButton.setAttribute('aria-expanded',String(show))
 }
-function steps(){return [['CI 自动校验',r.demo?'模拟通过':'未连接',r.demo?'good':'gray'],['AI 代码评审',r.pass?'已通过':'已拦截',r.pass?'good':'P1'],['模块负责人审批',r.pass?'待核验':'未进入','gray']].map(([a,b,c])=>'<div class="step"><i class="'+c+'">'+icon(c==='gray'?'clock':c==='good'?'check':'cross')+'</i>'+a+'<small>'+b+'</small></div>').join('')}
+function openGit(){
+  if(running)return create.showModal()
+  if((!repo.value||repo.value===data.cwd)&&folderState.path)repo.value=folderState.path
+  error.textContent=''
+  updatePrevious()
+  create.showModal()
+}
+function showTask(text,action,callback){
+  jobStrip.replaceChildren()
+  if(!text)return
+  const bar=document.createElement('div')
+  bar.className='notice'
+  const button=document.createElement('button')
+  button.textContent=action
+  button.onclick=()=>{showTask();callback()}
+  bar.append(text,button)
+  jobStrip.append(bar)
+}
+function taskStatus(){
+  if(running)return showTask('Git 提交正在评审，关闭对话框后仍会继续。','查看进度',openGit)
+  if(folderState.locked&&tab!==6)return showTask(folderState.message,'查看评审',()=>draw(6))
+  if((starting||task&&!task.done)&&(tab!==4||ciMode==='cloud')){
+    const step=task?.status?.indexOf('running')
+    return showTask('本地 CI · '+(['编译检查','自动测试','AI 评审','打包'][step]||'准备中'),'查看进度',switchCIFromHelp)
+  }
+  showTask()
+}
+window.addEventListener('beforeunload',event=>{
+  if(running||folderState.locked||sending||starting||task&&!task.done){event.preventDefault();event.returnValue=''}
+})
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&document.body.classList.contains('menuOpen'))toggleMenu(false)
+})
+function showDemo(){
+  r=data.demo;role='';level='全部';draw(0)
+}
+function showReviewList(){
+  page.innerHTML=`<div class="hero"><div><h1>评审记录</h1><p>仅保留本次会话，关闭或刷新前请导出报告。</p></div><button class="primary" onclick="draw(6)">${icon('plus')} 新建评审</button></div>
+    <section class="box" style="margin-top:22px">${records.length?records.map((x,i)=>`<div class="item between"><div><b>${esc(x.name)}</b>　${badge(x.pass?'通过':'未通过',x.pass?'good':'P1')}　${x.score} 分 · ${x.findings.length} 项风险<p>${esc(x.time)}　${esc(x.head)} → ${esc(x.base)}</p></div><button onclick="openReport(${i})">查看报告 ${icon('next')}</button></div>`).join(''):'<div class="empty"><h2>暂无评审记录</h2><p>完成文件夹、Git 或本地 CI 评审后，报告会出现在这里。</p></div>'}</section>
+    <button class="link" style="margin-top:12px" onclick="showDemo()">查看示例报告 ${icon('next')}</button>`
+}
+function switchCIFromHelp(){ciMode="local";draw(4)}
+function draw(n=tab){
+  if(!data)return
+  if(sending&&tab===7){toggleMenu(false);return}
+  const switched=n!==tab
+  tab=n;crumb.innerText=labels[n]
+  taskStatus()
+  toggleMenu(false)
+  if(switched)window.scrollTo(0,0)
+  const groups=[['评审',[6,1]],['自动化',[4,7]],['配置与说明',[2,3,5]]]
+  const names=['','评审记录','评审规则','验收说明','构建与测试 CI','环境设置','代码评审','产物交付 CD']
+  const icons=['','history','book','shield','branch','settings','code','package']
+  nav.innerHTML=groups.map(([title,items])=>'<small>'+title+'</small>'+items.map(i=>{
+    const active=i===n||(i===1&&n===0)
+    return '<button '+(active?'class="active" aria-current="page"':'')+' onclick="draw('+i+')">'+icon(icons[i])+names[i]+'</button>'
+  }).join('')).join('')
+  if(n===6)return folderPage()
+  if(n===7)return deliveryPage()
+  if(n===5)return environmentPage()
+  if(n===4)return pipelinePage()
+  if(n===1)return showReviewList()
+  if(n===3){
+    page.innerHTML=`<h1>验收说明</h1><p>根据项目要求完成以下检查。工作台不代替负责人审批。</p>
+    <section class="box" style="margin-top:22px">
+    <div class="item"><h2>1　代码评审</h2><p>文件夹评审或 Git 评审会给出问题清单和评分。低于 80 分或存在 P0、P1 时需要修复并复审。</p></div>
+    <div class="item"><h2>2　构建与测试</h2><p>本地 CI 会执行构建、测试、AI 评审和打包。单独评审文件夹不会验证构建和运行结果。</p></div>
+    <div class="item"><h2>3　负责人确认</h2><p>在 GitHub 或 GitLab 核对最新提交、必需检查和各模块审批。此处没有连接到远程审批系统。</p></div>
+    <div class="item"><h2>4　交付产物</h2><p>核对版本和目标后手动交付。开发板还需要实际运行和硬件验证。</p></div></section>`
+    return
+  }
+  if(n===2){
+    page.innerHTML='<h1>评审规则</h1><p>每条风险按规则、文件和行号去重。下列评分标准适用于所有评审模式。</p><section class="box pad" style="margin:22px 0"><h2>评分标准</h2><p>满分 100 分。P0 扣 100 分，P1 扣 30 分，P2 扣 10 分，P3 扣 3 分。达到 80 分且没有 P0 或 P1 才通过。</p></section><div class="box">'+data.rules.map(x=>'<div class="item">'+badge(x.level,x.level)+'　<b>'+esc(x.id)+'　'+roles[x.role]+'</b><p>'+esc(x.check)+'</p></div>').join('')+'</div>'
+    return
+  }
+  page.innerHTML=(r.demo?'<div class="demoNotice"><b>示例报告 · 使用模拟数据，尚未检查你的代码</b><button onclick="draw(6)">返回代码评审</button></div>':'')+
+    '<div class="hero"><div><h1>'+esc(r.name)+'</h1><div class="reportLine">'+esc(r.head)+' → '+esc(r.base)+(r.time?'　·　'+esc(r.time):'')+'</div></div><div class="row"><button onclick="draw(1)">评审记录</button><button class="primary" onclick="downloadReport()">'+icon('download')+'导出 JSON</button></div></div>'
+
+page.innerHTML+='<div class="cards"><section class="box"><h2>代码评分</h2><div class="row score"><div class="gauge"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="43" fill="none" stroke="#edf0f6" stroke-width="8"/><circle cx="50" cy="50" r="43" fill="none" stroke="'+(r.pass?'#15af89':'#ff8b42')+'" stroke-width="8" pathLength="100" stroke-dasharray="'+r.score+' 100" stroke-linecap="round"/></svg><b>'+r.score+'</b><small>/ 100</small></div><div>'+badge(r.pass?'评审通过':'未通过',r.pass?'good':'P1')+'<p>通过线 80 分</p><p>共 '+r.findings.length+' 项风险</p></div></div></section><section class="box"><div class="between"><h2>检查结果</h2><small style="margin-bottom:17px">3 / 3 已完成</small></div>'+Object.keys(roles).map((k,i)=>{const count=r.findings.filter(x=>x.role===k).length;return '<div class="agent"><i class="'+['blue','good','violet'][i]+'">'+icon(['code','shield','test'][i])+'</i>'+roles[k]+badge(count?count+' 项风险':'通过',count?'gray':'good')+'</div>'}).join('')+'</section><section class="box"><h2>验收进度</h2>'+steps()+'</section></div><section class="box"><div class="between toolbar"><h2>风险清单　<span class="count">'+r.findings.length+'</span></h2><div class="row"><input id="issueQuery" type="search" placeholder="搜索文件或问题" aria-label="搜索文件或问题"><select aria-label="评审角色" id="filter"><option value="">全部检查项</option>'+Object.keys(roles).map(k=>'<option value="'+k+'">'+roles[k]+'</option>').join('')+'</select></div></div><div class="tabs" id="tabs"></div><div id="issues"></div></section>'
+issueQuery.oninput=()=>list(level);filter.value=role;filter.onchange=()=>{role=filter.value;list('全部')};list(level)
+}
+function steps(){return [['CI 自动校验',r.demo?'模拟通过':r.localId?'已通过':'未执行',r.demo||r.localId?'good':'gray'],['AI 代码评审',r.pass?'已通过':'已拦截',r.pass?'good':'P1'],['模块负责人审批',r.pass?'待核验':'未进入','gray']].map(([a,b,c])=>'<div class="step"><i class="'+c+'">'+icon(c==='gray'?'clock':c==='good'?'check':'cross')+'</i>'+a+'<small>'+b+'</small></div>').join('')}
 function list(key){
 level=key
-const matches=k=>r.findings.filter(x=>(!role||role===x.role)&&(k==='全部'||k===x.level))
+const term=issueQuery.value.toLowerCase().trim();const matches=k=>r.findings.filter(x=>[x.path,x.risk,x.rule,x.fix].join(" ").toLowerCase().includes(term)&&(!role||role===x.role)&&(k==='全部'||k===x.level))
 tabs.innerHTML=['全部','P0','P1','P2','P3'].map((k,i)=>'<button class="'+(k===key?'active':'')+'" data-key="'+k+'">'+k+['',' 致命',' 严重',' 一般',' 建议'][i]+'<span class="count">'+matches(k).length+'</span></button>').join('')
 tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>list(b.dataset.key))
-issues.innerHTML=matches(key).map((x,i)=>'<details '+(i?'':'open')+'><summary>'+badge(x.level,x.level)+'<div><b>'+esc(x.risk)+'</b><p>'+esc(x.path)+':'+x.line+'　·　'+esc(x.rule)+'</p></div><div class="row"><small>'+roles[x.role]+'</small><span class="arrow">'+icon('next')+'</span></div></summary><div class="detail"><b>修复建议</b>'+esc(x.fix)+(x.before&&r.demo?'<div class="code"><div class="P1">−   '+esc(x.before)+'</div><div class="good">+   '+esc(x.after)+'</div></div>':'')+'</div></details>').join('')||'<div class="empty muted">没有符合条件的风险</div>'
+issues.innerHTML=matches(key).map((x,i)=>'<details '+(i?'':'open')+'><summary>'+badge(x.level,x.level)+'<div><b>'+esc(x.risk)+'</b><p>'+esc(x.path)+':'+x.line+'　·　'+esc(x.rule)+'</p></div><div class="row"><small>'+roles[x.role]+'</small><span class="arrow">'+icon('next')+'</span></div></summary><div class="detail"><b>修复建议</b>'+esc(x.fix)+(x.before&&r.demo?'<div class="code"><div class="P1">−   '+esc(x.before)+'</div><div class="good">+   '+esc(x.after)+'</div></div>':'')+'</div></details>').join('')||'<div class="empty muted">'+(r.findings.length?'没有符合条件的风险，请调整筛选条件。':'未发现符合当前规则的风险。')+'</div>'
+  const visible=matches(key)
+  issues.querySelectorAll('.detail').forEach((el,index)=>{
+    const item=visible[index],copy=document.createElement('button')
+    copy.textContent='复制问题与建议'
+    copy.onclick=async()=>{
+      const text=[item.level+' '+item.rule+' '+item.path+':'+item.line,item.risk,'建议：'+item.fix].join('\n')
+      try{await navigator.clipboard.writeText(text);copy.textContent='已复制'}
+      catch{copy.textContent='请手动复制';const field=document.createElement('textarea');field.readOnly=true;field.value=text;el.append(field);field.select()}
+    }
+    el.append(copy)
+  })
 }
 function openReport(i){r=records[i];level='全部';role='';draw(0)}
 function downloadReport(){const {localId,...report}=r;const a=document.createElement('a');a.download=r.demo?'AICR-demo.json':'AICR-'+r.range[1].slice(0,8)+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
@@ -96,16 +188,17 @@ function updatePrevious(){
 repo.addEventListener('input',updatePrevious)
 form.onsubmit=async e=>{
 e.preventDefault();if(running)return
-running=true;go.disabled=true;go.textContent='评审中…';error.textContent='';draw()
+running=true;go.disabled=true;go.textContent='评审中…';error.textContent='';taskStatus()
 try{
 const payload=Object.fromEntries(new FormData(form))
+form.querySelectorAll('input,select,#pick').forEach(el=>el.disabled=true)
 payload.repo=payload.repo.trim()
 if(payload.scope==='previous'){payload.base=reviewed.get(payload.repo);payload.head='HEAD'}
 const res=await fetch('/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
 const out=await res.json();if(!res.ok)throw Error(out.error)
 reviewed.set(payload.repo,out.range[1]);updatePrevious();records.unshift({...out,time:new Date().toLocaleString()});create.close();openReport(0)
 }catch(err){error.textContent=err.message;if(!create.open&&!help.open)create.showModal()}
-finally{running=false;go.disabled=false;go.textContent='开始评审';draw()}
+finally{running=false;form.querySelectorAll('input,select,#pick').forEach(el=>el.disabled=false);go.disabled=false;go.textContent='开始评审';taskStatus()}
 }
-fetch('/init').then(x=>x.json()).then(x=>{if(x.error)throw Error(x.error);data=x;repo.value=x.cwd;pick.hidden=!x.picker;records.push(x.demo);openReport(0);checkEnvironment()}).catch(e=>page.textContent='加载失败 '+e.message)
+fetch('/init').then(x=>x.json()).then(x=>{if(x.error)throw Error(x.error);data=x;repo.value=x.cwd;pick.hidden=!x.picker;draw(6);checkEnvironment()}).catch(e=>page.textContent='加载失败 '+e.message)
 </script></html>

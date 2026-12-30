@@ -4,7 +4,7 @@ import {spawnSync,execFileSync} from 'node:child_process'
 import {mkdtempSync,readFileSync,rmSync,existsSync,writeFileSync,mkdirSync,symlinkSync} from 'node:fs'
 import {workflow,configure} from './pipeline.mjs'
 import {plan,execute} from './local-ci.mjs'
-import {environment} from './environment.mjs'
+import {environment,locate} from './environment.mjs'
 import {folderPlan,focus} from './folder.mjs'
 import {remoteCommand,deliver} from './delivery.mjs'
 
@@ -214,4 +214,27 @@ test('中英文 README 能互相切换，命令一致且本地链接有效',()=>
   })
   assert.equal(blocks[0].length,2)
   assert.deepEqual(blocks[0],blocks[1])
+})
+
+test('Windows 双击启动时回退到桌面工具，忽略失效目录且优先使用 PATH',t=>{
+  const root=mkdtempSync(join(tmpdir(),'tool path-'))
+  t.after(()=>rmSync(root,{recursive:true,force:true}))
+  const env={LOCALAPPDATA:root,USERPROFILE:root,PATH:'.'}
+  const bin=join(root,'OpenAI','Codex','bin')
+  function file(dir,name){
+    mkdirSync(dir,{recursive:true})
+    const path=join(dir,name+'.exe')
+    writeFileSync(path,'',{mode:0o755})
+    return path
+  }
+  file(join(bin,'other'),'codex')
+  mkdirSync(join(bin,'0123456789abcdef'))
+  assert.equal(locate('codex',env,true),undefined)
+  const codex=file(join(bin,'abcdef1234567890'),'codex')
+  const git=file(join(root,'.cache','codex-runtimes','codex-primary-runtime','dependencies','native','git','cmd'),'git')
+  assert.equal(locate('codex',env,true),codex)
+  assert.equal(locate('git',env,true),git)
+  env.PATH=root
+  const first=file(root,'codex')
+  assert.equal(locate('codex',env,true),first)
 })
